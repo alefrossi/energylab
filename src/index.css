@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg: #0a0b0d;
+  --panel: #101216;
+  --raised: #161a1f;
+  --line: rgba(255, 255, 255, 0.07);
+  --line2: rgba(255, 255, 255, 0.12);
+  --ink: #e9e6df;
+  --ink2: #8c919a;
+  --ink3: #565b64;
+  --amber: #f2a93b;
+  --supply: #ff5b2e;
+  --ret: #2e9bff;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 12.5px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+.mono, .num { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+/* tanki scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.16); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* naslov sekcije: 02 — KRIVA GRIJANJA */
+.el-h {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink2); font-weight: 500;
+}
+.el-h__n { font-family: 'IBM Plex Mono', monospace; color: var(--amber); letter-spacing: 0.04em; }
+.el-h::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+/* uglovi viewporta – tehnički crop marks */
+.el-crop { position: absolute; width: 14px; height: 14px; border-color: rgba(242,169,59,0.55); pointer-events: none; }
+.el-crop.tl { top: 10px; left: 10px; border-top: 1px solid; border-left: 1px solid; }
+.el-crop.tr { top: 10px; right: 10px; border-top: 1px solid; border-right: 1px solid; }
+.el-crop.bl { bottom: 10px; left: 10px; border-bottom: 1px solid; border-left: 1px solid; }
+.el-crop.br { bottom: 10px; right: 10px; border-bottom: 1px solid; border-right: 1px solid; }
+
+/* range slider */
+input[type='range'].el-range { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; cursor: pointer; }
+input[type='range'].el-range::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--amber) var(--p, 50%), rgba(255,255,255,0.1) var(--p, 50%)); }
+input[type='range'].el-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 10px; height: 14px; margin-top: -6px; background: #0a0b0d; border: 1px solid var(--amber); border-radius: 1px;
+}
+input[type='range'].el-range:hover::-webkit-slider-thumb { background: var(--amber); }
+
+input.el-num {
+  width: 100%; background: #0c0e11; border: 1px solid var(--line); color: var(--ink); padding: 3px 6px; border-radius: 2px;
+  font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; text-align: right; outline: none;
+}
+input.el-num:focus { border-color: rgba(242,169,59,0.6); }
+select.el-select {
+  width: 100%; background: #0c0e11; border: 1px solid var(--line); color: var(--ink); padding: 4px 6px; border-radius: 2px; font-size: 12px; outline: none;
+}
+
+/* 3D oznake */
+.el-floortag {
+  display: flex; align-items: center; gap: 6px; padding: 2px 7px 2px 5px; background: rgba(10,11,13,0.82);
+  border: 1px solid rgba(255,255,255,0.14); border-radius: 2px; color: var(--ink); white-space: nowrap; cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; transition: all 0.15s;
+}
+.el-floortag:hover { border-color: var(--amber); }
+.el-floortag__id { color: var(--amber); font-weight: 500; }
+.el-floortag__v { color: var(--ink2); }
+.el-floortag.is-active { background: var(--amber); border-color: var(--amber); }
+.el-floortag.is-active .el-floortag__id, .el-floortag.is-active .el-floortag__v { color: #0a0b0d; }
+.el-floortag.is-dim { opacity: 0.4; }
+.el-tag3d {
+  font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; letter-spacing: 0.14em; color: var(--amber); white-space: nowrap;
+  padding: 1px 5px; border-left: 1px solid var(--amber); background: rgba(10,11,13,0.6); pointer-events: none;
+}
+.el-tag3d--dim { color: var(--ink2); border-color: var(--ink3); }
+.el-callout {
+  transform: translateY(-120%); pointer-events: none; white-space: nowrap; padding: 4px 8px; background: rgba(10,11,13,0.9);
+  border: 1px solid rgba(242,169,59,0.7); border-radius: 2px; box-shadow: 0 0 0 3px rgba(242,169,59,0.08);
+}
+.el-callout::after { content: ''; position: absolute; left: 50%; bottom: -10px; width: 1px; height: 10px; background: rgba(242,169,59,0.7); }
+.el-callout__t { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--amber); letter-spacing: 0.06em; }
+.el-callout__v { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: var(--ink); }
+
+/* puls statusa */
+@keyframes el-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.el-live { animation: el-pulse 1.6s ease-in-out infinite; }
+@keyframes el-scan { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+.el-busy { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.el-busy::after { content: ''; position: absolute; top: 0; bottom: 0; width: 25%; background: linear-gradient(90deg, transparent, rgba(242,169,59,0.5), transparent); animation: el-scan 0.9s linear infinite; }
+
+.recharts-cartesian-axis-tick-value { font-family: 'IBM Plex Mono', monospace; }
