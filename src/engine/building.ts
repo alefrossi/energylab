@@ -174,10 +174,10 @@ export function buildModel(): BuildingModel {
       const id = `S${String(num).padStart(2, '0')}`;
       const orient = (south ? 'J' : 'S') + (sx === 1 ? 'I' : 'Z');
       const rooms: Room[] = [
-        { kind: 'kuhinja', u0: 0, u1: 2.6, w0: 0, w1: 3.2 },
-        { kind: 'kupatilo', u0: 0, u1: 2.6, w0: 3.2, w1: 6 },
-        { kind: 'spavaca', u0: 2.6, u1: 6.0, w0: 0, w1: 4.2 },
-        { kind: 'hodnik', u0: 2.6, u1: 6.0, w0: 4.2, w1: 6 },
+        { kind: 'kuhinja', u0: 0, u1: 2.6, w0: 0, w1: 4.8 },
+        { kind: 'spavaca', u0: 2.6, u1: 6.0, w0: 0, w1: 3.0 },
+        { kind: 'kupatilo', u0: 2.6, u1: 6.0, w0: 3.0, w1: 4.8 },
+        { kind: 'hodnik', u0: 0, u1: 6.0, w0: 4.8, w1: 6 },
         { kind: 'boravak', u0: 6.0, u1: 10.4, w0: 0, w1: 6 },
       ];
       const openings: Opening[] = [

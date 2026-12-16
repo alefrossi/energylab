@@ -6,6 +6,10 @@ import { MODEL } from '../engine/building';
 import { useSim } from '../store/useSim';
 import { clipPlanes } from './clipping';
 import { C, waterColor } from './theme';
+import { FloorGroup } from './FloorGroup';
+import { activeApt } from './Rooms';
+import { blocked } from './PipeNetwork';
+import { skinKind } from './ThermalSkin';
 
 /** Pločasti radijator tip 22 – jedinična dužina 1 m, skalira se po x */
 function radiatorGeometry() {
@@ -29,7 +33,7 @@ export function Radiators() {
   const geo = useMemo(radiatorGeometry, []);
   return (
     <group>
-      {MODEL.radiators.map((r) => <Rad key={r.idx} idx={r.idx} geo={geo} />)}
+      {[0, 1, 2, 3, 4].map((f) => <FloorGroup key={f} f={f}>{MODEL.radiators.filter((r) => MODEL.aptById[r.aptId].floor === f).map((r) => <Rad key={r.idx} idx={r.idx} geo={geo} />)}</FloorGroup>)}
     </group>
   );
 }
@@ -59,8 +63,10 @@ function Rad({ idx, geo }: { idx: number; geo: THREE.BufferGeometry }) {
     mat.emissive.lerp(tmp, k);
     mat.emissiveIntensity = 0.1 + 0.55 * Math.min(1, Math.max(0, (rs.tMean - 28) / 50));
     const focus = st.view.floor;
-    let op = st.view.mode === 'puni' ? 0.25 : 1;
-    if (focus !== null && focus !== apt.floor) op = focus > apt.floor ? 0.12 : 0.02;
+    let op = st.view.mode === 'puni' || skinKind(st.view) ? 0.25 : 1;
+    if (focus !== null && focus !== apt.floor) op = focus > apt.floor ? 0.1 : 0;
+    const act = activeApt();
+    if (act && act !== r.aptId) op *= 0.2;
     mat.opacity += (op - mat.opacity) * k;
     mat.depthWrite = mat.opacity > 0.5;
     const isSel = st.sel?.kind === 'rad' && st.sel.idx === idx;
@@ -68,7 +74,7 @@ function Rad({ idx, geo }: { idx: number; geo: THREE.BufferGeometry }) {
   });
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 4) return;
+    if (e.delta > 4 || blocked()) return;
     const st = useSim.getState();
     if (st.view.floor !== null && st.view.floor !== apt.floor) return;
     e.stopPropagation();
@@ -82,7 +88,7 @@ function Rad({ idx, geo }: { idx: number; geo: THREE.BufferGeometry }) {
         geometry={geo}
         material={mat}
         scale={[r.length, 1, 1]}
-        userData={{ pick: 'rad' }}
+        userData={{ pick: 'rad', floor: apt.floor }}
         onClick={onClick}
         onPointerOver={(e) => { e.stopPropagation(); useSim.getState().setHover(`${r.id} · ${r.label}`); }}
         onPointerOut={() => useSim.getState().setHover(null)}

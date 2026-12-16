@@ -1,7 +1,8 @@
 import { ChevronRight, Box, Layers3, Flame, Square, Grid2x2, Home, Cylinder } from 'lucide-react';
 import { ReactNode } from 'react';
 import { useSim } from '../../store/useSim';
-import { MODEL, GEO } from '../../engine/building';
+import { MODEL, GEO, ROOM_NAMES } from '../../engine/building';
+import { roomStates } from '../../engine/rooms';
 import { calcAssembly } from '../../engine/envelope';
 import { calcUw } from '../../engine/windows';
 import { rampCss } from '../../scene/theme';
@@ -28,6 +29,8 @@ export function ObjectPanel() {
   const setView = useSim((s) => s.setView);
   const cur = useSim((s) => s.cur);
   const inputs = useSim((s) => s.inputs);
+  const goFloor = useSim((s) => s.goFloor);
+  const openApt = sel?.kind === 'apt' ? sel.id : sel?.kind === 'room' ? sel.apt : sel?.kind === 'rad' ? MODEL.radiators[sel.idx].aptId : null;
 
   const floorAvg = (f: number) => {
     const a = cur.apts.filter((_, i) => MODEL.apartments[i].floor === f);
@@ -44,7 +47,7 @@ export function ObjectPanel() {
         <Item icon={<Grid2x2 size={12} />} label="Prozori i balkonska vrata" right={Utag(calcUw(inputs.win))} active={sel?.kind === 'windows'} onClick={() => select({ kind: 'windows' })} />
       </Section>
 
-      <Section n="02" title="Etaže i stanovi" right={view.floor !== null ? <button className="text-[10.5px] text-amber hover:underline" onClick={() => setView({ floor: null })}>sve etaže</button> : null}>
+      <Section n="02" title="Etaže i stanovi" right={view.floor !== null ? <button className="text-[10.5px] text-amber hover:underline" onClick={() => goFloor(null)}>cijela zgrada</button> : null}>
         {Array.from({ length: GEO.NF }, (_, i) => GEO.NF - 1 - i).map((f) => {
           const open = view.floor === f;
           const t = floorAvg(f);
@@ -55,18 +58,30 @@ export function ObjectPanel() {
                 label={<span><span className="mono text-amber/90 mr-2">E{f + 1}</span>{f === 0 ? 'Prizemlje' : `${f}. sprat`}</span>}
                 right={<span className="flex items-center gap-1.5"><span className="w-[6px] h-[6px] rounded-[1px]" style={{ background: rampCss((t - 16) / 10) }} /><span className="mono text-[11px]">{n1(t)}°</span></span>}
                 active={open}
-                onClick={() => setView({ floor: open ? null : f })}
+                onClick={() => goFloor(open && !sel ? null : f)}
               />
               {open && MODEL.apartments.filter((a) => a.floor === f).map((a) => {
                 const st = cur.apts[a.num - 1];
                 return (
+                  <div key={a.id}>
                   <Item
-                    key={a.id} depth={1} icon={<Home size={11} />}
+                    depth={1} icon={<Home size={11} />}
                     label={<span>Stan {a.num} <span className="text-ink-3 mono text-[10.5px]">· {a.orient} · vert. {a.riser}</span></span>}
                     right={<span className="mono text-[11px]" style={{ color: rampCss((st.ti - 16) / 10) }}>{n1(st.ti)}°</span>}
                     active={sel?.kind === 'apt' && sel.id === a.id}
                     onClick={() => select({ kind: 'apt', id: a.id })}
                   />
+                  {openApt === a.id && a.rooms.map((r, i) => (
+                    <div key={r.kind}>
+                      <Item depth={2} label={ROOM_NAMES[r.kind]} active={sel?.kind === 'room' && sel.room === r.kind} onClick={() => select({ kind: 'room', apt: a.id, room: r.kind })}
+                        right={<span className="mono text-[11px]">{n1(roomStates(cur, inputs.tSet)[a.num - 1][i].t)}°</span>} />
+                      {a.radiators.filter((x) => MODEL.radiators[x].room === r.kind).map((x) => (
+                        <Item key={x} depth={3} dim icon={<Flame size={10} />} label={`Radijator ${MODEL.radiators[x].id.slice(-2)}`} active={sel?.kind === 'rad' && sel.idx === x} onClick={() => select({ kind: 'rad', idx: x })}
+                          right={<span className="mono text-[10.5px]">{Math.round(cur.rads[x].q)} W</span>} />
+                      ))}
+                    </div>
+                  ))}
+                  </div>
                 );
               })}
             </div>
@@ -76,7 +91,7 @@ export function ObjectPanel() {
           icon={<ChevronRight size={12} className={`transition-transform ${view.floor === -1 ? 'rotate-90' : ''}`} />}
           label={<span><span className="mono text-amber/90 mr-2">P0</span>Podrum · podstanica</span>}
           active={view.floor === -1}
-          onClick={() => setView({ floor: view.floor === -1 ? null : -1 })}
+          onClick={() => goFloor(view.floor === -1 ? null : -1)}
         />
       </Section>
 
@@ -98,8 +113,8 @@ export function ObjectPanel() {
 
       <Section n="04" title="Prikaz toka">
         <Toggle label="Animacija toka vode" hint="Brzina pulseva = stvarna brzina vode iz proračuna × faktor" on={view.flow} onChange={(b) => setView({ flow: b })} />
-        <Slider label="Faktor brzine prikaza" value={view.flowSpeed} min={0.5} max={12} step={0.5} unit="×" fmt={(v) => n1(v)} src={undefined} onChange={(v) => setView({ flowSpeed: v })} />
-        <Slider label="Rez po visini" value={view.cut} min={0} max={1} step={0.01} fmt={(v) => (v >= 0.999 ? 'isklj.' : `${n1(GEO.BASE + v * (GEO.NF * GEO.FH + 3 - GEO.BASE))} m`)} src={undefined} onChange={(v) => setView({ cut: v })} />
+        <Slider label="Faktor brzine prikaza" value={view.flowSpeed} min={0.5} max={12} step={0.5} unit="×" fmt={(v) => n1(v)} src={null} onChange={(v) => setView({ flowSpeed: v })} />
+        <Slider label="Rez po visini" value={view.cut} min={0} max={1} step={0.01} fmt={(v) => (v >= 0.999 ? 'isklj.' : `${n1(GEO.BASE + v * (GEO.NF * GEO.FH + 3 - GEO.BASE))} m`)} src={null} onChange={(v) => setView({ cut: v })} />
         <Toggle label="Prikaži stanje PRIJE sanacije" hint="Originalni omotač i prozori (poređenje)" on={view.before} onChange={(b) => setView({ before: b })} />
       </Section>
 

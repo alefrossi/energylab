@@ -6,7 +6,10 @@ import { MODEL } from '../engine/building';
 import { RHO } from '../engine/constants';
 import { useSim } from '../store/useSim';
 import { flowUniforms, makeFlowMaterial } from './flowShader';
-import { clipPlanes } from './clipping';
+import { clipPlanes, cutPlane } from './clipping';
+import { explodeState, offY } from './explode';
+import { activeSegs } from './flowPaths';
+import { skinKind } from './ThermalSkin';
 
 const KIND: Record<string, number> = { supply: 0, return: 1, primS: 2, primR: 3 };
 
@@ -37,6 +40,7 @@ function buildGeometry() {
   geo.setAttribute('aTau', new THREE.BufferAttribute(new Float32Array(n), 1));
   geo.setAttribute('aTemp', new THREE.BufferAttribute(new Float32Array(n), 1));
   geo.setAttribute('aFlow', new THREE.BufferAttribute(new Float32Array(n), 1));
+  geo.setAttribute('aHi', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
   return geo;
 }
 
@@ -48,9 +52,21 @@ export function PipeNetwork() {
   const sel = useSim((s) => s.sel);
   const select = useSim((s) => s.select);
   const setHover = useSim((s) => s.setHover);
+  const step = useSim((s) => s.journey?.step ?? null);
   const hoverSeg = useRef(-1);
+  const baseY = useMemo(() => Float32Array.from({ length: geo.attributes.position.count }, (_, i) => geo.attributes.position.getY(i)), [geo]);
+  const ver = useRef(-1);
 
-  useEffect(() => { mat.clippingPlanes = clipPlanes; }, [mat]);
+  // fokus: krug odabranog stana / radijatora ili korak putovanja toplote
+  useEffect(() => {
+    const act = activeSegs(sel, step);
+    const hi = geo.attributes.aHi as THREE.BufferAttribute, sg = geo.attributes.aSeg as THREE.BufferAttribute;
+    for (let i = 0; i < hi.count; i++) hi.setX(i, !act || act.has(sg.getX(i)) ? 1 : 0);
+    hi.needsUpdate = true;
+  }, [sel, step, geo]);
+
+  const whole = view.mode === 'presjek' && view.section.pipes;
+  useEffect(() => { mat.clippingPlanes = whole ? [cutPlane] : clipPlanes; mat.needsUpdate = true; }, [mat, whole]);
 
   // dinamički atributi iz simulacije
   useEffect(() => {
@@ -85,21 +101,32 @@ export function PipeNetwork() {
       const si = aSeg.getX(i);
       const u = aU.getX(i);
       aTau.setX(i, tau0[si] + u * dur[si]);
-      aTemp.setX(i, cur.segs[si].t0);
+      const g = cur.segs[si];
+      aTemp.setX(i, view.pipeColor === 'brzina' ? g.v / 0.6 : view.pipeColor === 'pad' ? g.dp / Math.max(0.1, segs[si].length) / 250 : (g.t0 - 25) / 65);
       aFlow.setX(i, vis[si]);
     }
     aTau.needsUpdate = aTemp.needsUpdate = aFlow.needsUpdate = true;
-  }, [cur, geo]);
+  }, [cur, geo, view.pipeColor]);
 
   useFrame((_, dt) => {
     flowUniforms.uTime.value = (flowUniforms.uTime.value + dt) % 3600;
     flowUniforms.uSpeed.value = view.flowSpeed;
     flowUniforms.uShowFlow.value = view.flow ? 1 : 0;
-    flowUniforms.uThermal.value = view.mode === 'termalna' || view.mode === 'gubici' ? 1 : 0;
+    flowUniforms.uThermal.value = view.pipeColor !== 'vod' || view.mode === 'termalna' ? 1 : 0;
+    const ex = view.gaps.some((g) => g > 0.4);
+    const fat = view.floor === null && !sel && step === null ? (ex ? 0.06 : 0.028) : 0;
+    flowUniforms.uFat.value += (fat - flowUniforms.uFat.value) * Math.min(1, dt * 4);
     flowUniforms.uSel.value = sel?.kind === 'seg' ? sel.idx : -1;
     flowUniforms.uHover.value = hoverSeg.current;
     flowUniforms.uFloor.value = view.floor === null ? -9 : view.floor;
-    const ghostTarget = view.mode === 'puni' ? 1 : 0;
+    const ghostTarget = view.mode === 'puni' || view.mode === 'termalna' || view.mode === 'gubici' ? 1 : 0;
+    if (ver.current !== explodeState.version) {
+      ver.current = explodeState.version;
+      const p = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < baseY.length; i++) p.setY(i, baseY[i] + offY(baseY[i]));
+      p.needsUpdate = true;
+      geo.computeBoundingSphere();
+    }
     flowUniforms.uGhost.value += (ghostTarget - flowUniforms.uGhost.value) * Math.min(1, dt * 6);
   });
 
@@ -121,13 +148,22 @@ export function PipeNetwork() {
       }}
       onPointerOut={() => { hoverSeg.current = -1; setHover(null); }}
       onClick={(e) => {
-        if (e.delta > 4) return;
-        e.stopPropagation();
         const s = segOf(e);
-        if (s >= 0) select({ kind: 'seg', idx: s }, false);
+        if (e.delta > 4 || blocked() || !segOnFloor(s)) return;
+        e.stopPropagation();
+        if (s >= 0) select({ kind: 'seg', idx: s });
       }}
     />
   );
 }
+
+/** cijevi drugih spratova ne hvataju klik kad je sprat izdvojen */
+export const segOnFloor = (i: number) => { const f = useSim.getState().view.floor, g = MODEL.segs[i]; return !!g && (f === null || g.floor === f || (g.floor < 0 && g.role === 'vertikala')); };
+
+/** na nivou cijele zgrade klik bira sprat, a ne sitnu cijev iza njega (osim u prikazu instalacije i presjeku) */
+export const blocked = () => {
+  const v = useSim.getState().view;
+  return !!skinKind(v) || (v.floor === null && v.mode !== 'instalacija' && v.mode !== 'presjek');
+};
 
 export const segVelocity = (m: number, D: number) => m / (RHO * Math.PI * D * D * 0.25);

@@ -1,12 +1,15 @@
 import { ReactNode } from 'react';
-import { Cpu, Crosshair, X, Sparkles } from 'lucide-react';
+import { Crosshair, X, Eye, PanelRightClose } from 'lucide-react';
+import { PipeDisc, ProfileChart } from './PipeDisc';
+import { roomStates } from '../engine/rooms';
+import { changeCard } from '../engine/assistant';
 import { useSim } from '../store/useSim';
 import { MODEL, ROOM_NAMES } from '../engine/building';
 import { CP } from '../engine/constants';
 import { calcAssembly, ELEMENT_NAMES } from '../engine/envelope';
 import { calcUw } from '../engine/windows';
 import { areaTotals, PART_NAMES } from '../engine/annual';
-import { explainSelection } from '../engine/assistant';
+import { Show, explainSelection } from '../engine/assistant';
 import { HParts } from '../engine/building';
 import { rampCss } from '../scene/theme';
 import { Row, Big, SrcTag, Btn, n0, n1, n2, n3 } from './kit';
@@ -70,6 +73,28 @@ function Inspector() {
           <Row k="Godišnja potreba" v={n0(econ.cur.Q / 1000)} u="MWh" src="PRORAČUN" />
           <Row k="Specifična potreba" v={`${n0(econ.cur.perM2)} · ${econ.cur.cls}`} u="kWh/m²" src="PRORAČUN" />
           <Row k="Primar Toplana" v={`${n1(cur.tPrim)} / ${n1(cur.tPrimRet)}`} u="°C" src="DEMO" />
+        </Blk>
+      </>
+    );
+  }
+
+  if (sel.kind === 'room') {
+    const a = MODEL.aptById[sel.apt], i = a.rooms.findIndex((r) => r.kind === sel.room), r = roomStates(cur, inputs.tSet)[a.num - 1][i];
+    const rads = a.radiators.filter((x) => MODEL.radiators[x].room === sel.room);
+    return (
+      <>
+        <Head kind={`Stan ${a.num}`} title={ROOM_NAMES[sel.room]} sub={`E${a.floor + 1} · ${n1(r.area)} m²`} onFocus={focus} />
+        <Blk>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+            <Big label="Temperatura" v={n1(r.t)} u="°C" color={rampCss((r.t - 14) / 12)} src="SIM" sub={`prosjek stana ${n1(cur.apts[a.num - 1].ti)} °C`} />
+            <Big label="Radijatori" v={n0(r.q)} u="W" src="SIM" />
+            <Big label="Gubici napolje" v={n0(r.loss)} u="W" src="SIM" />
+            <Big label="Vanjske površine" v={n1(r.wallArea + r.winArea)} u="m²" sub={`od toga prozori ${n1(r.winArea)} m²`} />
+          </div>
+        </Blk>
+        <Blk t="Radijatori u prostoriji">
+          {rads.length ? rads.map((x) => <button key={x} onClick={() => select({ kind: 'rad', idx: x })} className="w-full flex items-center gap-2 h-[26px] text-left text-xs hover:text-amber"><span className="flex-1">{MODEL.radiators[x].label}</span><span className="mono text-[11px]">{n0(cur.rads[x].q)} W</span></button>)
+            : <div className="text-[11.5px] text-ink-2">Ova prostorija nema radijator. Griju je susjedne prostorije.</div>}
         </Blk>
       </>
     );
@@ -168,6 +193,11 @@ function Inspector() {
             <Big label="Pad pritiska" v={n0(st.dp)} u="Pa" src="SIM" />
           </div>
         </Blk>
+        <Blk t="Presjek i profil brzine">
+          <div className="flex items-center gap-4"><PipeDisc Re={st.Re} lambda={st.lambda} size={116} /><ProfileChart Re={st.Re} lambda={st.lambda} v={st.v} w={150} h={130} /></div>
+          <div className="text-[10.5px] text-ink-3 mt-1">Analitički profil, isprekidano je srednja brzina.</div>
+          <Btn variant="line" className="mt-2 w-full justify-center" onClick={() => useSim.getState().setLab('pipe')}>Uđi u cijev</Btn>
+        </Blk>
         <Blk t="Hidraulika">
           <Row k="Unutrašnji prečnik" v={n1(g.D * 1000)} u="mm" src="DEMO" />
           <Row k="Dužina dionice" v={n2(g.length)} u="m" src="PRORAČUN" />
@@ -193,6 +223,7 @@ function Inspector() {
             <Big label="Protok sek." v={n2(cur.V)} u="m³/h" />
           </div>
         </Blk>
+        <Blk><Btn variant="line" className="w-full justify-center" onClick={() => useSim.getState().setLab('hx')}>Otvori izmjenjivač toplote</Btn></Blk>
         <Blk t="Primar (mreža Toplana)">
           <Row k="Primarni polaz" v={n1(cur.tPrim)} u="°C" src="DEMO" />
           <Row k="Primarni povrat" v={n1(cur.tPrimRet)} u="°C" src="SIM" />
@@ -225,6 +256,7 @@ function Inspector() {
             <Big label="Gubitak sada" v={n1((c.U * A * (inputs.tSet - cur.te) * a.b) / 1000)} u="kW" src="PRORAČUN" />
           </div>
         </Blk>
+        {sel.el === 'wall' && <Blk><Btn variant="amber" className="w-full justify-center" onClick={() => useSim.getState().setLab('wall')}>Otvori 3D laboratoriju zida</Btn></Blk>}
         <Blk t="Presjek"><div className="-mx-1"><SectionDiagram a={a} Ti={inputs.tSet} Te={cur.te} w={300} /></div></Blk>
       </>
     );
@@ -269,6 +301,31 @@ function Explain() {
   );
 }
 
+function showIt(sh: Show) {
+  const st = useSim.getState();
+  if (sh.kind === 'sel') { if (st.view.mode === 'puni' || st.view.mode === 'gubici') st.setView({ mode: 'rendgen' }); st.select(sh.sel); }
+  else { st.select(null, false); st.setView({ mode: 'gubici' }); st.setHighlight(sh); }
+}
+
+/** posljedica posljednje izmjene omotača, za ono što je trenutno odabrano */
+function Change() {
+  const sel = useSim((s) => s.sel), cur = useSim((s) => s.cur), inputs = useSim((s) => s.inputs), base = useSim((s) => s.base), before = useSim((s) => s.view.before);
+  const c = before ? null : changeCard(sel, cur, inputs, base);
+  if (!c) return null;
+  return (
+    <div className="border border-ok/30 bg-ok/[0.05] rounded-[2px] px-3 py-2.5 mb-2">
+      <div className="text-[10.5px] text-ink-3">Analiza ažurirana · {c.scope}</div>
+      <div className="text-[13px] mt-0.5">{c.title}</div>
+      <div className="flex items-end gap-4 mt-1.5">
+        <div><div className="text-[10px] text-ink-3">U prije</div><div className="mono text-[17px] text-ink-2">{n2(c.u0)}</div></div>
+        <div><div className="text-[10px] text-ink-3">U poslije</div><div className="mono text-[17px] text-ok">{n2(c.u1)}</div></div>
+        <div className="mono text-[12px] text-ok pb-0.5">{c.flux >= 0 ? '−' : '+'}{n0(Math.abs(c.flux) * 100)} % toka</div>
+      </div>
+      <div className="text-[11px] text-ink-2 mt-1.5 leading-snug">{c.text}</div>
+    </div>
+  );
+}
+
 const TONE = { crit: '#FF3D3D', warn: '#F2A93B', tip: '#58B88A', info: '#79B4F0' };
 
 function Assistant() {
@@ -278,27 +335,27 @@ function Assistant() {
   return (
     <div className="px-4 py-3">
       <div className="flex items-center gap-2 mb-2.5">
-        <span className="w-[22px] h-[22px] rounded-[2px] border border-amber/50 flex items-center justify-center"><Cpu size={12} className="text-amber" /></span>
         <div className="flex-1 leading-tight">
           <div className="text-[11px] tracking-[0.14em] uppercase">Inženjerski asistent</div>
           <div className="text-[10px] text-ink-3">lokalni · pravila nad simulacijom · bez clouda</div>
         </div>
         {busy && <span className="mono text-[9.5px] text-amber el-live">analiza…</span>}
       </div>
+      <Change />
       <div className="space-y-2">
         {insights.length === 0 && !busy && <div className="text-xs text-ink-3">Nema preporuka – sistem je u dobrom stanju.</div>}
         {insights.map((it) => (
           <div key={it.id} className="border border-line rounded-[2px] bg-black/20 px-2.5 py-2 relative">
             <span className="absolute left-0 top-2 bottom-2 w-[2px]" style={{ background: TONE[it.tone] }} />
             <div className="flex items-start gap-1.5">
-              {it.tone === 'tip' && <Sparkles size={11} className="text-ok mt-[3px] flex-none" />}
               <div className="text-[12px] leading-snug flex-1">{it.title}</div>
             </div>
             <div className="text-[11px] text-ink-2 mt-1 leading-snug">{it.body}</div>
-            {(it.metric || it.action) && (
-              <div className="flex items-center gap-2 mt-1.5">
+            {(it.metric || it.action || it.show) && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                 {it.metric && <span className="mono text-[11px]" style={{ color: TONE[it.tone] }}>{it.metric}</span>}
                 <span className="flex-1" />
+                {it.show && <Btn title="Označi u 3D modelu" onClick={() => showIt(it.show!)}><Eye size={12} /> Pokaži</Btn>}
                 {it.action && <Btn variant="line" onClick={() => setInputs(it.action!.patch)}>{it.action.label}</Btn>}
               </div>
             )}
@@ -310,10 +367,12 @@ function Assistant() {
 }
 
 export function RightPanel() {
+  const setView = useSim((s) => s.setView);
   return (
     <aside className="w-[340px] bg-panel border-l border-line flex flex-col min-h-0">
       <div className="h-[38px] px-4 flex items-center border-b border-line">
-        <span className="text-[11px] uppercase tracking-[0.16em]">Inspektor komponente</span>
+        <span className="text-[11px] uppercase tracking-[0.16em] flex-1">Inspektor</span>
+        <button title="Sakrij panel" onClick={() => setView({ right: false })} className="text-ink-3 hover:text-ink"><PanelRightClose size={14} /></button>
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto">
         <Inspector />

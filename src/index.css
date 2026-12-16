@@ -60,7 +60,7 @@ input[type='range'].el-range::-webkit-slider-thumb {
 input[type='range'].el-range:hover::-webkit-slider-thumb { background: var(--amber); }
 
 input.el-num {
-  width: 100%; background: #0c0e11; border: 1px solid var(--line); color: var(--ink); padding: 3px 6px; border-radius: 2px;
+  min-width: 0; flex: none; background: #0c0e11; border: 1px solid var(--line); color: var(--ink); padding: 3px 6px; border-radius: 2px;
   font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; text-align: right; outline: none;
 }
 input.el-num:focus { border-color: rgba(242,169,59,0.6); }
@@ -101,3 +101,20 @@ select.el-select {
 .el-busy::after { content: ''; position: absolute; top: 0; bottom: 0; width: 25%; background: linear-gradient(90deg, transparent, rgba(242,169,59,0.5), transparent); animation: el-scan 0.9s linear infinite; }
 
 .recharts-cartesian-axis-tick-value { font-family: 'IBM Plex Mono', monospace; }
+
+/* V2 */
+.el-roomtag {
+  display: flex; align-items: baseline; gap: 7px; padding: 3px 8px; white-space: nowrap; cursor: pointer;
+  background: rgba(13,15,18,0.86); border: 1px solid rgba(255,255,255,0.16); border-radius: 2px; color: var(--ink); font-size: 11.5px;
+}
+.el-roomtag b { font-family: 'IBM Plex Mono', monospace; font-weight: 500; font-size: 11px; color: var(--amber); }
+.el-roomtag:hover { border-color: var(--amber); }
+.el-roomtag.is-active { background: var(--amber); color: #0a0b0d; border-color: var(--amber); }
+.el-roomtag.is-active b { color: #0a0b0d; }
+.el-leader { display: flex; align-items: center; gap: 6px; transform: translate(-3px, -50%); white-space: nowrap; font-size: 11.5px; color: var(--ink); text-shadow: 0 1px 3px #000; cursor: pointer; }
+.el-leader i { width: 42px; height: 1px; background: rgba(255,255,255,0.5); position: relative; }
+.el-leader i::before { content: ''; position: absolute; left: 0; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+.el-leader b { font-family: 'IBM Plex Mono', monospace; font-weight: 400; font-size: 11px; color: var(--ink2); }
+.el-leader:hover, .el-leader.is-active, .el-leader.is-active b { color: var(--amber); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .el-live, .el-busy::after { animation: none; } }

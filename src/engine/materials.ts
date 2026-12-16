@@ -35,6 +35,9 @@ export const MATERIALS: Material[] = [
   // završni slojevi
   { id: 'plaster_in', name: 'Unutrašnji malter', kind: 'finish', lambda: 0.7, rho: 1600, c: 1000, mu: 10, color: '#D9D4C7', pricePerCm: 0, priceBase: 0 },
   { id: 'plaster_out', name: 'Fasadni (produžni) malter', kind: 'finish', lambda: 0.87, rho: 1800, c: 1000, mu: 20, color: '#BDB6A6', pricePerCm: 0, priceBase: 0 },
+  { id: 'adhesive', name: 'Ljepilo', kind: 'finish', lambda: 0.8, rho: 1500, c: 1000, mu: 20, color: '#8B8B86', pricePerCm: 0, priceBase: 0 },
+  { id: 'basecoat', name: 'Armirni sloj s mrežicom', kind: 'finish', lambda: 0.8, rho: 1500, c: 1000, mu: 20, color: '#77797A', pricePerCm: 0, priceBase: 0 },
+  { id: 'topcoat', name: 'Završna fasada', kind: 'finish', lambda: 0.7, rho: 1700, c: 1000, mu: 40, color: '#DCC48E', pricePerCm: 0, priceBase: 0 },
   { id: 'bitumen', name: 'Hidroizolacija (bitumen)', kind: 'finish', lambda: 0.17, rho: 1100, c: 1000, mu: 50000, color: '#2C2C2E', pricePerCm: 0, priceBase: 0 },
   { id: 'parquet', name: 'Parket (hrast)', kind: 'finish', lambda: 0.21, rho: 700, c: 1600, mu: 50, color: '#8C6A43', pricePerCm: 0, priceBase: 0 },
 ];
@@ -61,6 +64,12 @@ export const newUid = () => `L${Date.now().toString(36)}${(uidCounter++).toStrin
 export function makeLayer(matId: string, d: number, isNew = false): Layer {
   const m = matById(matId);
   return { uid: newUid(), matId, name: m.name, d, lambda: m.lambda, rho: m.rho, c: m.c, mu: m.mu, color: m.color, isNew };
+}
+
+/** Kompletan fasadni sistem (ETICS): ljepilo + izolacija + armirni sloj + završna fasada.
+ *  Cijena ljepila, mrežice i završnog sloja je već u priceBase izolacije. */
+export function makeEtics(matId: string, d: number): Layer[] {
+  return [makeLayer('adhesive', 0.005, true), makeLayer(matId, d, true), makeLayer('basecoat', 0.005, true), makeLayer('topcoat', 0.002, true)];
 }
 
 /** cijena po m² za novi sloj (materijal + sistem), KM */

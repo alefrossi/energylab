@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2, ChevronDown } from 'lucide-react';
 import { useSim } from '../../store/useSim';
 import { ElementKey, calcAssembly, Assembly, defaultAssemblies } from '../../engine/envelope';
-import { Layer, MATERIALS, makeLayer, layerPriceM2 } from '../../engine/materials';
+import { Layer, MATERIALS, makeEtics, makeLayer, layerPriceM2 } from '../../engine/materials';
 import { areaTotals } from '../../engine/annual';
 import { Section, Seg, Btn, Num, Row, Toggle, SrcTag, n0, n1, n2, n3 } from '../kit';
 import { SectionDiagram } from '../SectionDiagram';
@@ -38,7 +38,7 @@ export function EnvelopePanel() {
   };
   const preset = (matId: string, cm: number) => {
     const kept = a.layers.filter((l) => !l.isNew);
-    setA({ ...a, layers: [...kept, makeLayer(matId, cm / 100, true)] });
+    setA({ ...a, layers: [...kept, ...(el === 'wall' ? makeEtics(matId, cm / 100) : [makeLayer(matId, cm / 100, true)])] });
   };
   const restore = () => setA(defaultAssemblies()[el]);
   const dT = inputs.tSet - cur.te;
@@ -47,6 +47,7 @@ export function EnvelopePanel() {
     <div>
       <Section n="01" title="Element omotača">
         <Seg value={el} onChange={(v) => select({ kind: 'envelope', el: v })} options={[{ v: 'wall', label: 'Vanjski zid' }, { v: 'roof', label: 'Krov' }, { v: 'floor', label: 'Pod / podrum' }]} />
+        {el === 'wall' && <Btn variant="amber" className="mt-2.5 w-full justify-center" onClick={() => { select({ kind: 'envelope', el: 'wall' }); useSim.getState().setLab('wall'); }}>Otvori 3D laboratoriju zida</Btn>}
         <div className="mt-2.5">
           <Toggle label="Prikaz PRIJE sanacije (3D i proračun)" on={view.before} onChange={(b) => setView({ before: b })} />
           <Toggle label="Presjek – vidi slojeve u 3D" on={view.mode === 'presjek'} onChange={(b) => setView({ mode: b ? 'presjek' : 'rendgen' })} />

@@ -1,30 +1,57 @@
 import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
-import { MODEL, GEO } from '../engine/building';
+import { MODEL, GEO, V3 } from '../engine/building';
 import { useSim } from '../store/useSim';
+import { offY, targetOffs } from './explode';
 
-/** Glatki prelazi kamere: zgrada → etaža → stan → komponenta. */
+const ISO: V3 = [0.72, 0.42, 0.68];
+
+/** Kamera se uklapa u trenutnu veličinu prozora: objekat uvijek stane, bez obzira na otvorene panele. */
 export function CameraRig() {
   const ref = useRef<CameraControls>(null);
   const cam = useSim((s) => s.cam);
-  const floor = useSim((s) => s.view.floor);
+  const { left, right, dock, gaps } = useSim((s) => s.view);
+  const size = useThree((s) => s.size);
+  const aspect = useRef(1.5);
+  aspect.current = size.width / Math.max(1, size.height);
 
-  useEffect(() => {
+  const run = () => {
     const c = ref.current;
     if (!c) return;
     const st = useSim.getState();
-    const go = (p: [number, number, number], t: [number, number, number]) => c.setLookAt(...p, ...t, true);
+    const off = targetOffs(st.view.gaps);
+    const tan = Math.tan(THREE.MathUtils.degToRad(16));
+    const go = (p: V3, t: V3) => { void c.setLookAt(...p, ...t, true); };
+    /** cijela kutija (poluširine hx, hy, hz oko t) vidljiva iz smjera dir */
+    const fit = (dir: V3, t: V3, hx: number, hy: number, hz: number, m = 1.12) => {
+      const d = new THREE.Vector3(...dir).normalize();
+      const r = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), d).normalize();
+      const u = new THREE.Vector3().crossVectors(d, r);
+      let dist = 0;
+      for (const x of [-hx, hx]) for (const y of [-hy, hy]) for (const z of [-hz, hz]) {
+        const q = new THREE.Vector3(x, y, z);
+        dist = Math.max(dist, q.dot(d) + Math.max(Math.abs(q.dot(r)) / (tan * aspect.current), Math.abs(q.dot(u)) / tan) * m);
+      }
+      go([t[0] + d.x * dist, t[1] + d.y * dist, t[2] + d.z * dist], t);
+    };
+    const H = GEO.NF * GEO.FH + 2.6 + off[5];
+    const whole = (dir: V3) => fit(dir, [0, (H - 1.6) / 2, 0], 13, (H + 2.6) / 2, 7.2);
     switch (cam.kind) {
-      case 'home': go([36, 21, 34], [0, 5.5, 0]); break;
-      case 'top': go([0.01, 58, 6], [0, 0, 0]); break;
-      case 'south': go([0, 8, 42], [0, 7, 0]); break;
-      case 'north': go([0, 8, -42], [0, 7, 0]); break;
-      case 'east': go([44, 10, 6], [0, 7, 0]); break;
+      case 'home': whole(ISO); break;
+      case 'top': fit([0.001, 1, 0.06], [0, H / 2, 0], 13, H / 2, 7.4); break;
+      case 'south': whole([0, 0.1, 1]); break;
+      case 'north': whole([0, 0.1, -1]); break;
+      case 'east': whole([1, 0.1, 0]); break;
+      case 'west': whole([-1, 0.1, 0]); break;
+      case 'side': whole(({ J: [0.35, 0.25, 1], S: [0.35, 0.25, -1], I: [1, 0.25, 0.4], Z: [-1, 0.25, 0.4] } as Record<string, V3>)[cam.side ?? 'J']); break;
+      case 'pose': if (cam.pose) go(cam.pose.p, cam.pose.t); break;
       case 'floor': {
         const f = st.view.floor;
-        if (f === null) go([36, 21, 34], [0, 5.5, 0]);
-        else if (f === -1) go([16, 6, 16], [0, -1.6, -1]);
-        else go([22, f * GEO.FH + 17, 24], [0, f * GEO.FH + 1, 0]);
+        if (f === null) whole(ISO);
+        else if (f === -1) fit([0.6, 0.65, 0.7], [0, -1.6, 0], 12, 1, 6);
+        else fit([0.42, 0.95, 0.72], [0, f * GEO.FH + off[f] + 1, 0], 12.2, 1.4, 7.2);
         break;
       }
       case 'selection': {
@@ -32,42 +59,36 @@ export function CameraRig() {
         if (!s) break;
         if (s.kind === 'apt') {
           const a = MODEL.aptById[s.id];
-          const [x, y, z] = a.center;
-          go([x + a.sx * 6, y + 7, z + a.sz * 14], [x, y - 0.6, z]);
+          fit([a.sx * 0.2, 1, -a.sz * 0.62], [a.center[0], a.floor * GEO.FH + off[a.floor] + 0.8, a.center[2]], 5.3, 1.3, 3.1, 1.2);
+        } else if (s.kind === 'room') {
+          const a = MODEL.aptById[s.apt], r = a.rooms.find((x) => x.kind === s.room)!;
+          fit([a.sx * 0.12, 1, -a.sz * 0.75], [a.sx * (GEO.CORE + (r.u0 + r.u1) / 2), a.floor * GEO.FH + off[a.floor] + 0.8, a.sz * (GEO.W / 2 - (r.w0 + r.w1) / 2)], (r.u1 - r.u0) / 2, 1.3, (r.w1 - r.w0) / 2, 1.75);
         } else if (s.kind === 'rad') {
-          const r = MODEL.radiators[s.idx];
-          const a = MODEL.aptById[r.aptId];
-          const [x, y, z] = r.pos;
-          if (r.along === 'x') go([x - a.sx * 1.6, y + 1.6, z - a.sz * 3.6], [x, y, z]);
-          else go([x - a.sx * 3.6, y + 1.6, z - a.sz * 1.4], [x, y, z]);
+          const r = MODEL.radiators[s.idx], a = MODEL.aptById[r.aptId];
+          const [x, y0, z] = r.pos, y = y0 + off[a.floor];
+          if (r.along === 'x') go([x - a.sx * 0.9, y + 1.0, z - a.sz * 2.5], [x, y + 0.08, z]);
+          else go([x - a.sx * 2.5, y + 1.0, z - a.sz * 0.9], [x, y + 0.08, z]);
         } else if (s.kind === 'seg') {
-          const g = MODEL.segs[s.idx];
-          const p = g.pts[Math.floor(g.pts.length / 2)];
-          go([p[0] + 5, p[1] + 3, p[2] + 6], p);
+          const g = MODEL.segs[s.idx], i = Math.max(1, Math.floor(g.pts.length / 2)), a = g.pts[i - 1], b = g.pts[i];
+          const m: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+          const d = Math.min(7, Math.max(1.6, g.length * 1.1)), y = m[1] + offY(m[1], off);
+          go([m[0] + (m[0] > 0 ? -1 : 1) * d * 0.55, y + d * 0.45, m[2] + (m[2] > 0 ? -1 : 1) * d * 0.8], [m[0], y, m[2]]);
         } else if (s.kind === 'substation') {
           const [x, y, z] = MODEL.substation.pos;
-          go([x + 5.5, y + 2.6, z + 6.5], [x, y, z]);
+          go([x + 4.6, y + 2.3, z + 5.4], [x, y, z]);
         } else if (s.kind === 'envelope') {
-          if (s.el === 'roof') go([26, 32, 26], [0, 14, 0]);
-          else if (s.el === 'floor') go([20, 4, 24], [0, -0.5, 0]);
-          else go([10, 9, 30], [6, 6, 5]);
-        } else if (s.kind === 'windows') go([8, 6, 22], [6, 5, 6]);
+          if (s.el === 'roof') whole([0.6, 0.9, 0.6]);
+          else if (s.el === 'floor') fit([0.5, 0.15, 0.8], [0, 0, 0], 12, 1.4, 6);
+          else whole([0.6, 0.2, 0.8]);
+        } else if (s.kind === 'windows') go([12, 9, 24], [6.5, 7, 6]);
         break;
       }
     }
-  }, [cam]);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(run, [cam]);
+  // promjena panela ili razmaka spratova → ponovo uklopi isti kadar
+  useEffect(() => { const t = setTimeout(run, 80); return () => clearTimeout(t); /* eslint-disable-next-line */ }, [left, right, dock, gaps]);
 
-  useEffect(() => { useSim.getState().camera('floor'); }, [floor]);
-
-  return (
-    <CameraControls
-      ref={ref}
-      makeDefault
-      minDistance={1.2}
-      maxDistance={140}
-      maxPolarAngle={Math.PI * 0.53}
-      smoothTime={0.55}
-      draggingSmoothTime={0.12}
-    />
-  );
+  return <CameraControls ref={ref} makeDefault minDistance={0.5} maxDistance={190} maxPolarAngle={Math.PI * 0.56} smoothTime={0.6} draggingSmoothTime={0.12} dollyToCursor />;
 }

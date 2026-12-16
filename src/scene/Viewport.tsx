@@ -12,24 +12,32 @@ import { Apartments } from './Apartments';
 import { Substation } from './Substation';
 import { CameraRig } from './CameraRig';
 import { Labels } from './Labels';
+import { ThermalSkin, skinKind } from './ThermalSkin';
+import { Rooms } from './Rooms';
+import { FlowParticles } from './FlowParticles';
+import { HighlightLayer } from './Highlight';
+import { offs, stepOffs } from './explode';
 import { cutPlane, sectionPlane } from './clipping';
 import { C } from './theme';
 
 function ClipDriver() {
   useFrame((_, dt) => {
     const v = useSim.getState().view;
-    const top = GEO.NF * GEO.FH + 3;
+    stepOffs(v.gaps, Math.min(dt, 0.05));
+    const top = GEO.NF * GEO.FH + 3 + offs[5];
     const targetCut = v.cut >= 0.999 ? 1000 : GEO.BASE + v.cut * (top - GEO.BASE);
     const k = Math.min(1, dt * 6);
     cutPlane.constant += (targetCut - cutPlane.constant) * (Math.abs(targetCut - cutPlane.constant) > 200 ? 1 : k);
-    const targetSec = v.mode === 'presjek' ? 2.2 : 1000;
+    const sec = v.section, sg = sec.flip ? 1 : -1;
+    sectionPlane.normal.set(sec.axis === 'x' ? sg : 0, sec.axis === 'y' ? sg : 0, sec.axis === 'z' ? sg : 0);
+    const targetSec = v.mode === 'presjek' ? -sg * sec.pos : 1000;
     sectionPlane.constant += (targetSec - sectionPlane.constant) * (Math.abs(targetSec - sectionPlane.constant) > 200 ? 1 : k);
   });
   return null;
 }
 
 function Ground() {
-  const mode = useSim((s) => s.view.mode);
+  const mode = useSim((s) => (skinKind(s.view) ? 'gubici' : s.view.mode));
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0D0F12', roughness: 1, transparent: true }), []);
   useFrame((_, dt) => {
     const t = mode === 'puni' || mode === 'gubici' ? 1 : mode === 'presjek' ? 0.9 : 0.0;
@@ -44,7 +52,7 @@ function Ground() {
       {/* staze i parking – kontekst naselja */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, GEO.GROUND + 0.005, -11]} raycast={() => null}>
         <planeGeometry args={[60, 5]} />
-        <meshStandardMaterial color="#14171B" roughness={1} />
+        <meshStandardMaterial color="#14171B" roughness={1} transparent opacity={mode === 'puni' || mode === 'gubici' ? 1 : 0.12} depthWrite={false} />
       </mesh>
       <Grid
         position={[0, GEO.GROUND, 0]}
@@ -80,11 +88,27 @@ function Neighbours() {
   );
 }
 
+/** obris pomične ravni presjeka */
+function SectionFrame() {
+  const { mode, section, gaps } = useSim((s) => s.view);
+  const geo = useMemo(() => {
+    const H = 19 + gaps.reduce((a, b) => a + b, 0);
+    const b = section.axis === 'z' ? new THREE.PlaneGeometry(28, H) : section.axis === 'x' ? new THREE.PlaneGeometry(16, H).rotateY(Math.PI / 2) : new THREE.PlaneGeometry(28, 16).rotateX(-Math.PI / 2);
+    if (section.axis !== 'y') b.translate(0, H / 2 - 2.8, 0);
+    return new THREE.EdgesGeometry(b);
+  }, [section.axis, gaps]);
+  if (mode !== 'presjek') return null;
+  const at = (k: string) => (section.axis === k ? section.pos : 0);
+  return <lineSegments geometry={geo} position={[at('x'), at('y'), at('z')]} raycast={() => null}><lineBasicMaterial color={C.amber} transparent opacity={0.8} toneMapped={false} /></lineSegments>;
+}
+
 export function Viewport() {
+  const lab = useSim((s) => s.lab);
   const select = useSim((s) => s.select);
   return (
     <Canvas
       shadows
+      frameloop={lab ? 'never' : 'always'}
       dpr={[1, 2]}
       gl={{ antialias: false, localClippingEnabled: true, powerPreference: 'high-performance' } as THREE.WebGLRendererParameters & { localClippingEnabled: boolean }}
       camera={{ position: [36, 21, 34], fov: 32, near: 0.1, far: 600 }}
@@ -120,6 +144,11 @@ export function Viewport() {
       <Neighbours />
       <BuildingShell />
       <Apartments />
+      <Rooms />
+      <ThermalSkin />
+      <FlowParticles />
+      <HighlightLayer />
+      <SectionFrame />
       <PipeNetwork />
       <Radiators />
       <Substation />

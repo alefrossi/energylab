@@ -214,6 +214,25 @@ SimResult { tSupply, tReturn, flowTotal, power, apts: Map<id, AptState>, rads, s
 - **Siemens WHE55x** – elektronski razdjelnik troškova na radijatoru: *relativne* potrošne jedinice,
   **ne mjeri protok**. Aplikacija to eksplicitno naznačava.
 
+## 10a. V2 – nivoi digitalnog blizanca
+
+**Navigacija:** zgrada → sprat → stan → prostorija → radijator → cijev. Klik ulazi nivo dublje, `Esc` ili putanja na vrhu vraća nazad, `F` uključuje cijeli ekran za 3D. Viši spratovi nestaju, a cijevi koje ne pripadaju odabranom krugu se priguše.
+
+| Funkcija | Fajl | Šta je izračunato, a šta ilustrativno |
+|---|---|---|
+| Temperatura prostorija | `engine/rooms.ts` | Bilans stana raščlanjen na 5 prostorija (sistem 5×5). Zbir H prostorija = H stana. Pretpostavke: pregrade U = 2,0 W/m²K, vrata 15 W/K |
+| Toplotno polje u tlocrtu | `engine/field.ts` | 2D difuzija na mreži 0,2 m. Srednja vrijednost prostorije = `rooms.ts`. Oblik polja je pojednostavljen, nije CFD |
+| Thermal Vision | `scene/ThermalSkin.tsx` | Površina: T_se = T_e + U·ΔT·R_se. Gubici: q = U·ΔT. Toplotni mostovi: ukupno = ΔU_TB iz bilansa, raspored uz ploče, uglove i otvore je ilustrativan. Stubište nije računato (sivo) |
+| Gubici po fasadama | `engine/rooms.ts` | Zidovi + prozori svake strane svijeta, koristi ih asistent |
+| Presjek cijevi | `engine/profiles.ts` | Laminarno u = 2v(1−r²), turbulentno (1−r)^(1/n), n = 1/√λ. Nije CFD |
+| Izmjenjivač | `engine/profiles.ts` | Analitičko rješenje protivstrujnog izmjenjivača, LMTD, UA. Broj ploča je pojednostavljen |
+| Laboratorija zida | `scene/WallLab.tsx` | Stvarni sastav iz editora. Slojevi ispod 13 mm podebljani radi vidljivosti |
+| Razdvajanje spratova | `scene/explode.ts` | Samo prikaz, proračun se ne mijenja |
+| Čestice toka | `scene/FlowParticles.tsx` | Brzina iz hidrauličkog proračuna × faktor prikaza |
+| Putovanje toplote | `engine/journey.ts` | 8 koraka sa brojevima iz trenutne simulacije. Gubici samih cijevi nisu modelovani |
+
+**Poznata ograničenja:** kupatilo i hodnik u demo modelu nemaju radijator, pa su hladniji. Fasade su grijane iz prosjeka prostorije, bez sunčevog zračenja na vanjsku površinu.
+
 ## 11. Plan razvoja
 1. ✅ Demo jedne zgrade: 3D, tok, radijatori, kriva grijanja, omotač, prozori, alarmi, scenariji, asistent.
 2. Uvoz stvarnih mjerenja Toplana (CSV/M-Bus izvoz, 15-min intervali) i poređenje model ↔ mjerenje.

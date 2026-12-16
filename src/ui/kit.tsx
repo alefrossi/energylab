@@ -1,4 +1,5 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 export const n1 = (v: number) => (Number.isFinite(v) ? v.toFixed(1).replace('.', ',') : '—');
 export const n2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2).replace('.', ',') : '—');
@@ -36,11 +37,19 @@ export function H({ n, children, right }: { n?: string; children: ReactNode; rig
   );
 }
 
+/** zatvorene sekcije pamte se tokom rada */
+const closed = new Set<string>(['Porijeklo podataka']);
+
 export function Section({ n, title, children, right, className = '' }: { n?: string; title: string; children: ReactNode; right?: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(() => !closed.has(title));
+  const toggle = () => { if (open) closed.add(title); else closed.delete(title); setOpen(!open); };
   return (
-    <section className={`px-4 py-3.5 border-b border-line ${className}`}>
-      <H n={n} right={right}>{title}</H>
-      {children}
+    <section className={`px-4 ${open ? 'py-3.5' : 'py-2'} border-b border-line ${className}`}>
+      <div className={`flex items-center gap-2 ${open ? 'mb-2.5' : ''}`}>
+        <button onClick={toggle} aria-expanded={open} className="el-h flex-1 text-left hover:text-ink"><ChevronDown size={11} className={`text-ink-3 transition-transform ${open ? '' : '-rotate-90'}`} /><span>{title}</span></button>
+        {open && right}
+      </div>
+      {open && children}
     </section>
   );
 }
@@ -74,7 +83,7 @@ export function Big({ label, v, u, color, src, sub }: { label: string; v: string
 export function Slider({
   label, value, min, max, step = 0.1, unit, onChange, fmt = n1, src = 'UNOS', disabled,
 }: {
-  label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; fmt?: (v: number) => string; src?: Src; disabled?: boolean;
+  label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; fmt?: (v: number) => string; src?: Src | null; disabled?: boolean;
 }) {
   const p = ((value - min) / (max - min)) * 100;
   return (

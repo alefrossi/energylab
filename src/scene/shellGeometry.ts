@@ -149,13 +149,17 @@ export function buildShell(dIns: number, dRoofIns: number, panes: number): Shell
         const segs: [number, number][] = gap ? [[w0, gap[0]], [gap[1], w1]] : [[w0, w1]];
         for (const [p, q] of segs) parts.push(bb(X(u) - t / 2, X(u) + t / 2, ph0, ph1, Math.min(Z(p), Z(q)), Math.max(Z(p), Z(q))));
       };
-      alongU(0, 2.6, 3.2, 0.12);
-      alongW(WT, 6, 2.6, 0.12, [4.6, 5.5]);
-      alongU(2.6, 6.0, 4.2, 0.12, [3.0, 3.9]);
-      alongW(WT, 6, 6.0, 0.12, [4.6, 5.6]);
+      alongW(WT, 4.8, 2.6, 0.12);
+      alongU(2.6, 6.0, 3.0, 0.12);
+      alongU(0.12, 2.6, 4.8, 0.12, [0.9, 1.75]);
+      alongU(2.6, 6.0, 4.8, 0.12, [3.8, 4.6]);
+      alongW(WT, 4.8, 6.0, 0.12, [1.7, 2.55]);
+      alongW(4.8, 6, 6.0, 0.12, [4.98, 5.82]);
       if (a.sz === 1) alongU(0, 10.4 - WT, 6, 0.2);
     }
-    for (const sx of [1, -1]) parts.push(bb(sx * CORE - 0.125, sx * CORE + 0.125, ph0, ph1, -HW + WT, HW - WT));
+    // zid stubišta sa ulaznim vratima stanova
+    for (const sx of [1, -1]) for (const [z0, z1] of [[-HW + WT, -1.05], [-0.15, 0.15], [1.05, HW - WT]])
+      parts.push(bb(sx * CORE - 0.125, sx * CORE + 0.125, ph0, ph1, z0, z1));
     // stubište
     const stairs: BG[] = [];
     const rise = FH / 18;

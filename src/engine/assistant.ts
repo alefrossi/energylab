@@ -1,10 +1,11 @@
 // Lokalni inženjerski asistent: deterministička pravila nad stanjem simulacije.
 // Ne koristi cloud. Svaka tvrdnja je potkrijepljena izračunatim brojem.
 import { CP, RAD } from './constants';
-import { MODEL, ROOM_NAMES, lmtd } from './building';
+import { MODEL, ROOM_NAMES, RoomKind, lmtd } from './building';
+import { Side, SIDE_NAMES, roomStates, sideLosses } from './rooms';
 import { ElementKey, calcAssembly, profile, ELEMENT_NAMES } from './envelope';
 import { WINDOW_TYPES, calcUw } from './windows';
-import { makeLayer } from './materials';
+import { makeEtics } from './materials';
 import { annual, PART_NAMES } from './annual';
 import { Alarm } from './alarms';
 import { DaySummary, SimInputs, SimState, simulateHour } from './simulate';
@@ -12,12 +13,15 @@ import { ECON } from './constants';
 
 export type Selection =
   | { kind: 'apt'; id: string }
+  | { kind: 'room'; apt: string; room: RoomKind }
   | { kind: 'rad'; idx: number }
   | { kind: 'seg'; idx: number }
   | { kind: 'substation' }
   | { kind: 'envelope'; el: ElementKey }
   | { kind: 'windows' }
   | null;
+
+export type Show = { kind: 'side'; side: Side } | { kind: 'walls' } | { kind: 'windows' } | { kind: 'sel'; sel: Selection };
 
 export interface Insight {
   id: string;
@@ -26,6 +30,8 @@ export interface Insight {
   body: string;
   metric?: string;
   action?: { label: string; patch: Partial<SimInputs> };
+  /** dio zgrade na koji se uvid odnosi – asistent ga označi u 3D */
+  show?: Show;
 }
 
 const n1 = (v: number) => v.toFixed(1).replace('.', ',');
@@ -47,6 +53,7 @@ export function buildInsights({ s, inp, day, dayAlt, alarms }: InsightCtx): Insi
       id: 'diag', tone: top.level === 'crit' ? 'crit' : 'warn',
       title: `${top.code} · ${top.title}`,
       body: `${top.where}: ${top.value}. Najvjerovatniji uzrok: ${top.causes[0].toLowerCase()} (pouzdanost ${(top.confidence * 100).toFixed(0)} %). Ostale mogućnosti: ${top.causes.slice(1).join('; ').toLowerCase()}. Potvrditi na terenu prije intervencije.`,
+      show: !top.target ? undefined : { kind: 'sel', sel: top.target.kind === 'riser' ? { kind: 'seg', idx: MODEL.segs.findIndex((g) => g.role === 'vertikala' && g.kind === 'supply' && g.riser === 'ABCD'[(top.target as { r: number }).r]) } : (top.target as Selection) },
     });
   }
 
@@ -120,15 +127,31 @@ export function buildInsights({ s, inp, day, dayAlt, alarms }: InsightCtx): Insi
     });
   }
 
+  // fasada sa najvećim gubitkom + najhladnija prostorija
+  const sl = sideLosses(s);
+  const sumL = sl.reduce((x, y) => x + y.total, 0);
+  if (sumL > 0) out.push({
+    id: 'side', tone: 'info', title: `${SIDE_NAMES[sl[0].side]} fasada gubi najviše`,
+    body: `Kroz nju odlazi ${n1(sl[0].total / 1000)} kW (${((100 * sl[0].total) / sumL).toFixed(0)} % gubitaka kroz fasade): ${n1(sl[0].wall / 1000)} kW kroz ${n0(sl[0].wallArea)} m² zida i ${n1(sl[0].win / 1000)} kW kroz ${n0(sl[0].winArea)} m² stakla i okvira.`,
+    show: { kind: 'side', side: sl[0].side },
+  });
+  let cold = { apt: '', room: 'boravak' as RoomKind, t: 99 };
+  roomStates(s, inp.tSet).forEach((rs, i) => rs.forEach((r) => { if (r.kind !== 'hodnik' && r.t < cold.t) cold = { apt: MODEL.apartments[i].id, room: r.kind, t: r.t }; }));
+  if (cold.t < inp.tSet - 2) out.push({
+    id: 'cold', tone: 'info', title: `Najhladnija prostorija: ${ROOM_NAMES[cold.room].toLowerCase()}, stan ${+cold.apt.slice(1)}`,
+    body: `Procjena je ${n1(cold.t)} °C uz zadanih ${n1(inp.tSet)} °C.${cold.room === 'kupatilo' ? ' U demo modelu kupatilo nema svoj radijator, pa ga griju samo susjedne prostorije.' : ''}`,
+    show: { kind: 'sel', sel: { kind: 'room', apt: cold.apt, room: cold.room } },
+  });
+
   // omotač
   const wallU = calcAssembly(inp.envelope.wall).U;
   const cur = annual(inp);
   if (wallU > 0.5) {
-    const ins = { ...inp.envelope.wall, layers: [...inp.envelope.wall.layers, makeLayer('mw_rock', 0.12, true)] };
+    const ins = { ...inp.envelope.wall, layers: [...inp.envelope.wall.layers, ...makeEtics('mw_rock', 0.12)] };
     const alt = annual({ ...inp, envelope: { ...inp.envelope, wall: ins } });
     const save = cur.Q - alt.Q;
     out.push({
-      id: 'wall', tone: 'tip', title: 'Vanjski zidovi – najveći gubitak omotača',
+      id: 'wall', tone: 'tip', title: 'Vanjski zidovi – najveći gubitak omotača', show: { kind: 'walls' },
       body: `Zidovi nose ${((cur.byElem.zidovi / cur.loss) * 100).toFixed(0)} % transmisijskih i ventilacijskih gubitaka (U = ${wallU.toFixed(2)} W/m²K). Sa 12 cm kamene vune U pada na ${calcAssembly(ins).U.toFixed(2)} W/m²K.`,
       metric: `−${n0(save)} kWh/god · ≈${n0(save * ECON.priceKWh)} KM/god`,
       action: { label: 'Dodaj 12 cm kamene vune', patch: { envelope: { ...inp.envelope, wall: ins } } },
@@ -138,7 +161,7 @@ export function buildInsights({ s, inp, day, dayAlt, alarms }: InsightCtx): Insi
     const w = WINDOW_TYPES.find((x) => x.typeId === 'pvc_3')!;
     const alt = annual({ ...inp, win: { ...w } });
     out.push({
-      id: 'win', tone: 'tip', title: 'Zamjena stolarije',
+      id: 'win', tone: 'tip', title: 'Zamjena stolarije', show: { kind: 'windows' },
       body: `Postojeći prozori: U_w ≈ ${calcUw(inp.win).toFixed(2)} W/m²K, infiltracija ${n1(inp.win.nInf)} 1/h. Troslojni PVC smanjuje i transmisiju i ventilacijske gubitke. Pažnja: nakon zamjene osigurati provjetravanje (rizik vlage).`,
       metric: `−${n0(cur.Q - alt.Q)} kWh/god`,
       action: { label: 'Troslojni PVC', patch: { win: { ...w } } },
@@ -165,6 +188,19 @@ export function explainSelection(sel: Selection, s: SimState, inp: SimInputs): E
         { k: 'Q = ṁ · c_p · (T_p − T_r)', v: `${(st.m * 3600).toFixed(1)} kg/h · ${CP} · ${n1(st.tIn - st.tOut)} K` },
       ],
       note: 'Siemens WHE55x razdjelnik na ovom radijatoru bilježi relativne potrošne jedinice iz temperature površine – ne mjeri protok. Protok ovdje je rezultat hidrauličkog proračuna (SIM).',
+    };
+  }
+  if (sel.kind === 'room') {
+    const ai = MODEL.apartments.findIndex((a) => a.id === sel.apt);
+    const r = roomStates(s, inp.tSet)[ai].find((x) => x.kind === sel.room)!;
+    return {
+      title: 'Toplotni bilans prostorije',
+      rows: [
+        { k: 'H prostorije (udio u H stana)', v: `${n1(r.H)} W/K` },
+        { k: 'Φ = H · (T − T_e)', v: `${n1(r.H)} · ${n1(r.t - s.te)} = ${n0(r.loss)} W` },
+        { k: 'Σ Q radijatora u prostoriji', v: `${n0(r.q)} W` },
+      ],
+      note: 'Temperature prostorija izvedene su iz bilansa stana: 5 prostorija izmjenjuje toplotu kroz pregradne zidove (U = 2,0 W/m²K) i vrata (15 W/K, pretpostavka).',
     };
   }
   if (sel.kind === 'apt') {
@@ -236,3 +272,25 @@ export function explainSelection(sel: Selection, s: SimState, inp: SimInputs): E
 }
 
 export const roomName = (k: keyof typeof ROOM_NAMES) => ROOM_NAMES[k];
+
+/** Kartica "analiza ažurirana": šta se promijenilo u odnosu na originalno stanje, za ono što je odabrano. */
+export interface ChangeCard { scope: string; title: string; u0: number; u1: number; flux: number; text: string }
+export function changeCard(sel: Selection, s: SimState, inp: SimInputs, base: SimInputs): ChangeCard | null {
+  const isWin = sel?.kind === 'windows';
+  const u0 = isWin ? calcUw(base.win) : calcAssembly(base.envelope.wall).U;
+  const u1 = isWin ? calcUw(inp.win) : calcAssembly(inp.envelope.wall).U;
+  if (Math.abs(u0 - u1) < 0.005) return null;
+  const aptId = sel?.kind === 'apt' ? sel.id : sel?.kind === 'room' ? sel.apt : sel?.kind === 'rad' ? MODEL.radiators[sel.idx].aptId : null;
+  const apts = aptId ? MODEL.apartments.filter((a) => a.id === aptId) : MODEL.apartments;
+  const dQ = apts.reduce((x, a) => {
+    const area = isWin ? a.aWinFacade + a.aWinGable : a.aFacadeGross + a.aGableGross - a.aWinFacade - a.aWinGable;
+    return x + (u0 - u1) * area * (s.apts[MODEL.apartments.indexOf(a)].ti - s.te);
+  }, 0);
+  const main = isWin ? inp.win.name : inp.envelope.wall.layers.filter((l) => l.isNew).sort((a, b) => b.d - a.d)[0];
+  return {
+    scope: aptId ? `Stan ${+aptId.slice(1)}` : 'Cijela zgrada',
+    title: typeof main === 'string' ? main : main ? `${main.name} ${n1(main.d * 100).replace(',0', '')} cm` : 'Izmijenjen sastav zida',
+    u0, u1, flux: 1 - u1 / u0,
+    text: `Pri trenutnih ${n1(s.te)} °C kroz ${isWin ? 'prozore' : 'vanjske zidove'} ${aptId ? 'ovog stana' : 'zgrade'} prolazi ${n1(Math.abs(dQ) / 1000)} kW ${dQ >= 0 ? 'manje' : 'više'}. Procjena važi za ${isWin ? 'prozore' : 'zid'}, ne za ukupnu potrošnju.`,
+  };
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pause, Play, SkipForward } from 'lucide-react';
+import { ChevronDown, ChevronUp, Pause, Play, SkipForward } from 'lucide-react';
 import { ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis, ReferenceLine, CartesianGrid } from 'recharts';
 import { useSim } from '../store/useSim';
 import { n0, n1, n2, Seg } from './kit';
@@ -42,21 +42,24 @@ export function BottomDock() {
   }, [playing]);
 
   const data = day?.hours.map((h) => ({ ...h, hh: h.h + 0.5 })) ?? [];
+  const size = useSim((s) => s.view.dock), setView = useSim((s) => s.setView);
   const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
 
   return (
-    <div className="h-[184px] bg-panel border-t border-line flex min-w-0 relative">
+    <div className={`${size === 'min' ? 'h-[46px]' : size === 'max' ? 'h-[380px]' : 'h-[184px]'} flex-none bg-panel border-t border-line flex min-w-0 relative overflow-hidden`}>
       {busy && <div className="el-busy h-px top-0" />}
       {/* timeline */}
-      <div className="flex-1 min-w-0 px-4 py-3 flex flex-col">
+      <div className="flex-1 min-w-0 px-4 py-2.5 flex flex-col">
         <div className="flex items-center gap-3">
-          <div className="el-h flex-none"><span className="el-h__n">T</span><span>Simulacija dana &amp; telemetrija</span></div>
+          <div className="el-h flex-none"><span>Dan</span></div>
           <span className="flex-1" />
           <button onClick={() => setPlaying(!playing)} className={`w-[28px] h-[24px] flex items-center justify-center rounded-[2px] border ${playing ? 'border-amber bg-amber text-[#0A0B0D]' : 'border-line2 text-ink hover:border-amber'}`}>
             {playing ? <Pause size={12} /> : <Play size={12} />}
           </button>
           <button onClick={() => setHour(Math.floor(hour) + 1)} className="w-[28px] h-[24px] flex items-center justify-center rounded-[2px] border border-line2 text-ink-2 hover:text-ink"><SkipForward size={12} /></button>
-          <div className="w-[150px] hidden xl:block"><Seg size="sm" value={String(rate)} onChange={(v) => setRate(Number(v))} options={[{ v: '0.5', label: '0,5 h/s' }, { v: '1.5', label: '1,5 h/s' }, { v: '4', label: '4 h/s' }]} /></div>
+          <div className="w-[186px] hidden min-[1880px]:block"><Seg size="sm" value={String(rate)} onChange={(v) => setRate(Number(v))} options={[{ v: '0.5', label: '0,5 h/s' }, { v: '1.5', label: '1,5 h/s' }, { v: '4', label: '4 h/s' }]} /></div>
+          <button title="Smanji panel" disabled={size === 'min'} onClick={() => setView({ dock: size === 'max' ? 'norm' : 'min' })} className="text-ink-3 hover:text-ink disabled:opacity-25"><ChevronDown size={14} /></button>
+          <button title="Proširi grafikone" disabled={size === 'max'} onClick={() => setView({ dock: size === 'min' ? 'norm' : 'max' })} className="text-ink-3 hover:text-ink disabled:opacity-25"><ChevronUp size={14} /></button>
           <span className="mono text-[15px] text-amber w-[46px] text-right">{String(hh).padStart(2, '0')}:{String(mm).padStart(2, '0')}</span>
         </div>
         <div className="relative mt-2 h-[22px]">
@@ -70,15 +73,14 @@ export function BottomDock() {
           <div className="absolute top-[3px] w-[2px] h-[15px] bg-amber shadow-[0_0_8px_rgba(242,169,59,0.7)]" style={{ left: `calc(${(hour / 24) * 100}% - 1px)` }} />
           <input type="range" min={0} max={23.99} step={0.05} value={hour} onChange={(e) => setHour(parseFloat(e.target.value))} className="absolute inset-0 w-full opacity-0 cursor-ew-resize" />
         </div>
-        <div className="grid grid-cols-4 gap-3 mt-auto pt-3 border-t border-line">
+        <div className="grid grid-cols-3 gap-3 mt-auto pt-3 border-t border-line">
           <Tele k="Vanjska temp." v={n1(cur.te)} u="°C" color="#9CC8F2" />
-          <Tele k="Polaz / povrat" v={`${n1(cur.tSup)}/${n1(cur.tRet)}`} u="°C" color="#FF9A6F" />
           <Tele k="Toplotna snaga" v={n1(cur.P / 1000)} u="kW" color="#F2A93B" />
           <Tele k="Energija / dan" v={day ? n0(day.energy) : '…'} u="kWh" />
         </div>
       </div>
       {/* grafik temperatura */}
-      <div className="w-[270px] 2xl:w-[320px] border-l border-line py-2 pr-2 flex flex-col">
+      <div className={`${size === 'min' ? 'hidden' : size === 'max' ? 'w-[36%]' : 'w-[270px] 2xl:w-[320px]'} border-l border-line py-2 pr-2 flex flex-col`}>
         <div className="px-3 flex items-center gap-2 text-[9.5px] uppercase tracking-[0.12em] text-ink-3">
           Temperature 24 h
           <span className="flex-1" />
@@ -100,7 +102,7 @@ export function BottomDock() {
         </div>
       </div>
       {/* grafik snage */}
-      <div className="w-[230px] 2xl:w-[280px] border-l border-line py-2 pr-2 flex flex-col">
+      <div className={`${size === 'min' ? 'hidden' : size === 'max' ? 'w-[32%]' : 'w-[230px] 2xl:w-[280px]'} border-l border-line py-2 pr-2 flex flex-col`}>
         <div className="px-3 text-[9.5px] uppercase tracking-[0.12em] text-ink-3">Toplotna snaga · kW</div>
         <div className="flex-1">
           <ResponsiveContainer width="100%" height="100%">
