@@ -45,7 +45,7 @@ export function FlowParticles() {
 
   useFrame((_, dt0) => {
     const s = useSim.getState(), v = s.view;
-    const on = v.flow && v.mode !== 'puni' && v.mode !== 'gubici' && v.mode !== 'termalna';
+    const on = v.flow && (v.mode !== 'puni' || v.section.on) && v.mode !== 'termalna';
     if (ref.current) ref.current.visible = on;
     if (!on) return;
     const step = s.journey?.step ?? null;

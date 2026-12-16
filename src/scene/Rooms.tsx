@@ -18,7 +18,7 @@ export function activeApt(): string | null {
   if (!s) return null;
   if (s.kind === 'apt') return s.id;
   if (s.kind === 'room') return s.apt;
-  if (s.kind === 'rad') return MODEL.radiators[s.idx].aptId;
+  if (s.kind === 'rad' || s.kind === 'trv') return MODEL.radiators[s.idx].aptId;
   if (s.kind === 'seg') return MODEL.segs[s.idx].aptId ?? null;
   return null;
 }
@@ -96,7 +96,7 @@ function RoomBox({ a, i }: { a: Apartment; i: number }) {
   }, [a, r]);
   const eg = useMemo(() => new THREE.EdgesGeometry(geo), [geo]);
   const mat = useMemo(() => { const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }); m.clippingPlanes = clipPlanes; return m; }, []);
-  const em = useMemo(() => { const m = new THREE.LineBasicMaterial({ color: C.amber, transparent: true, opacity: 0, depthWrite: false }); m.clippingPlanes = clipPlanes; return m; }, []);
+  const em = useMemo(() => { const m = new THREE.LineBasicMaterial({ color: C.sel, transparent: true, opacity: 0, depthWrite: false }); m.clippingPlanes = clipPlanes; return m; }, []);
   useFrame((_, dt) => {
     const st = useSim.getState();
     const { mode, thermal, floor } = st.view;
@@ -106,7 +106,7 @@ function RoomBox({ a, i }: { a: Apartment; i: number }) {
     const op = !vis ? 0 : inner ? (floor === null ? 0.34 : 0.1) : sel ? 0.07 : 0;
     const k = Math.min(1, dt * 7);
     mat.opacity += (op - mat.opacity) * k;
-    if (inner) roomColor(roomStates(st.cur, st.inputs.tSet)[a.num - 1][i].t, tmp); else tmp.set(C.amber);
+    if (inner) roomColor(roomStates(st.cur, st.inputs.tSet)[a.num - 1][i].t, tmp); else tmp.set(C.sel);
     mat.color.lerp(tmp, k);
     em.opacity += ((sel && vis ? 0.95 : 0) - em.opacity) * k;
     if (ref.current) ref.current.visible = mat.opacity > 0.01;
@@ -137,7 +137,7 @@ function Furniture({ f }: { f: number }) {
   useFrame((_, dt) => {
     const v = useSim.getState().view;
     const inner = v.mode === 'termalna' && v.thermal === 'unutra';
-    const op = v.mode === 'presjek' ? 1 : v.floor === f && v.mode !== 'puni' ? (v.mode === 'instalacija' ? 0.18 : inner ? 0.35 : 0.75) : 0;
+    const op = v.mode === 'puni' && v.section.on ? 1 : v.floor === f && v.mode !== 'puni' ? (v.mode === 'instalacija' ? 0.18 : inner ? 0.35 : 0.75) : 0;
     mat.opacity += (op - mat.opacity) * Math.min(1, dt * 6);
     mat.depthWrite = mat.opacity > 0.4;
     if (ref.current) ref.current.visible = mat.opacity > 0.01;

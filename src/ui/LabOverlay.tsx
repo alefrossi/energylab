@@ -14,24 +14,24 @@ import { PipeDisc, ProfileChart } from './PipeDisc';
 import { Btn, Row, Seg, Slider, Toggle, n0, n1, n2, n3 } from './kit';
 
 function Frame({ title, sub, scene, left, right, foot }: { title: string; sub: string; scene: ReactNode; left?: ReactNode; right: ReactNode; foot: string }) {
-  const up = useSim((s) => s.up);
-  const card = 'bg-[#0D0F12]/90 border border-line2 rounded-[2px] backdrop-blur-sm overflow-y-auto';
+  const setLab = useSim((s) => s.setLab);
+  const card = 'bg-panel border border-line2 overflow-y-auto';
   return (
-    <div className="absolute inset-0 bg-bg z-30 flex flex-col">
+    <div className="absolute inset-0 bg-scene z-30 flex flex-col">
       <div className="h-[52px] flex items-center gap-3 px-4 border-b border-line flex-none">
-        <Btn variant="line" onClick={up}><ArrowLeft size={12} /> Nazad u zgradu</Btn>
-        <div className="min-w-0"><div className="text-[14px] leading-tight truncate">{title}</div><div className="text-[11px] text-ink-3 truncate">{sub}</div></div>
+        <Btn variant="line" onClick={() => setLab(null)}><ArrowLeft size={12} /> Nazad u zgradu</Btn>
+        <div className="min-w-0"><div className="text-s2 leading-tight truncate">{title}</div><div className="text-s1 text-ink-3 truncate">{sub}</div></div>
       </div>
       <div className="flex-1 relative min-h-0">
         <div className="absolute inset-0">{scene}</div>
-        {left && <div className={`absolute z-10 left-4 top-4 w-[236px] max-h-[calc(100%-56px)] ${card}`}>{left}</div>}
-        <div className={`absolute z-10 right-4 top-4 w-[262px] max-h-[calc(100%-56px)] ${card}`}>{right}</div>
-        <div className="absolute left-4 right-4 bottom-3 text-[10.5px] text-ink-3 pointer-events-none">{foot}</div>
+        {left && <div className={`absolute z-10 left-0 top-0 w-[256px] !border-t-0 !border-l-0 max-h-[calc(100%-56px)] ${card}`}>{left}</div>}
+        <div className={`absolute z-10 right-0 top-0 w-[280px] !border-t-0 !border-r-0 max-h-[calc(100%-56px)] ${card}`}>{right}</div>
+        <div className="absolute left-4 right-4 bottom-2 text-s1 text-ink-3 pointer-events-none">{foot}</div>
       </div>
     </div>
   );
 }
-const Cap = ({ children }: { children: ReactNode }) => <div className="text-[10px] uppercase tracking-[0.12em] text-ink-3 mb-1.5">{children}</div>;
+const Cap = ({ children }: { children: ReactNode }) => <div className="text-s1 text-ink-3 mb-1.5">{children}</div>;
 
 export function LabOverlay() {
   const lab = useSim((s) => s.lab);
@@ -75,7 +75,7 @@ function Wall() {
           <Toggle label="Boje po temperaturi sloja" on={heat} onChange={setHeat} />
           {sel ? (
             <div className="mt-2 pt-2.5 border-t border-line">
-              <div className="flex items-center gap-2 mb-1.5"><span className="w-[9px] h-[16px]" style={{ background: sel.color }} /><span className="text-xs flex-1">{sel.name}</span>
+              <div className="flex items-center gap-2 mb-1.5"><span className="w-[9px] h-[16px]" style={{ background: sel.color }} /><span className="text-s1 flex-1">{sel.name}</span>
                 <Btn title="Ukloni sloj" disabled={a.layers.length < 2} onClick={() => { set(a.layers.filter((l) => l.uid !== pick)); setPick(null); }}><Trash2 size={12} /></Btn></div>
               <select className="el-select" value={sel.matId} onChange={(e) => { const n = makeLayer(e.target.value, sel.d, sel.isNew); upd({ ...n, uid: sel.uid }); }}>
                 {MATERIALS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -83,16 +83,16 @@ function Wall() {
               <Slider label="Debljina" value={sel.d * 100} min={0.2} max={40} step={0.1} unit="cm" onChange={(v) => upd({ d: v / 100 })} />
               <Slider label="Provodljivost λ" value={sel.lambda} min={0.018} max={2.5} step={0.001} unit="W/mK" fmt={n3} onChange={(v) => upd({ lambda: v })} />
             </div>
-          ) : <div className="text-[10.5px] text-ink-3 mt-1.5">{before ? 'Prikaz prije sanacije je samo za gledanje.' : 'Nijedan sloj nije odabran.'}</div>}
+          ) : <div className="text-s1 text-ink-3 mt-1.5">{before ? 'Prikaz prije sanacije je samo za gledanje.' : 'Nijedan sloj nije odabran.'}</div>}
         </div>
       }
       right={
         <div className="p-3">
           <Cap>U-vrijednost · W/m²K</Cap>
           <div className="flex items-end gap-4 mb-2">
-            <div><div className="text-[10.5px] text-ink-3">prije</div><div className="mono text-[22px] leading-7 text-ink-2">{n2(u0)}</div></div>
-            <div><div className="text-[10.5px] text-ink-3">poslije</div><div className="mono text-[22px] leading-7 text-amber">{n2(u1)}</div></div>
-            {u1 < u0 - 0.005 && <div className="mono text-[13px] text-ok pb-1">−{n0((1 - u1 / u0) * 100)} %</div>}
+            <div><div className="text-s1 text-ink-3">prije</div><div className="mono text-s3 leading-7 text-ink-2">{n2(u0)}</div></div>
+            <div><div className="text-s1 text-ink-3">poslije</div><div className="mono text-s3 leading-7 text-amber">{n2(u1)}</div></div>
+            {u1 < u0 - 0.005 && <div className="mono text-s2 text-ok pb-1">−{n0((1 - u1 / u0) * 100)} %</div>}
           </div>
           <Row k="Toplotni otpor R" v={n2(1 / U)} u="m²K/W" src="PRORAČUN" />
           <Row k={`Toplotni tok (${n1(cur.te)} °C)`} v={n1(U * dT)} u="W/m²" src="PRORAČUN" />
@@ -121,8 +121,8 @@ function Pipe() {
         <div className="p-3">
           <Cap>Brzina po presjeku</Cap>
           <div className="flex items-center gap-2.5 mb-1"><PipeDisc Re={st.Re} lambda={st.lambda} size={104} /><ProfileChart Re={st.Re} lambda={st.lambda} v={st.v} w={96} h={118} /></div>
-          <div className="h-[5px] rounded-[1px]" style={{ background: THERMO_CSS }} />
-          <div className="flex justify-between mono text-[9.5px] text-ink-3 mt-0.5 mb-2"><span>0</span><span>{n2(st.v * p.max)} m/s</span></div>
+          <div className="h-[5px]" style={{ background: THERMO_CSS }} />
+          <div className="flex justify-between mono text-s1 text-ink-3 mt-0.5 mb-2"><span>0</span><span>{n2(st.v * p.max)} m/s</span></div>
           <Row k="Režim strujanja" v={p.regime} />
           <Row k="Reynoldsov broj" v={n0(st.Re)} src="PRORAČUN" />
           <Row k="Srednja brzina" v={n2(st.v)} u="m/s" src="SIM" />
@@ -130,7 +130,7 @@ function Pipe() {
           <Row k="Protok" v={n0(st.m * 3600)} u="kg/h" src="SIM" />
           <Row k="Pad pritiska" v={n0(st.dp / Math.max(0.1, g.length))} u="Pa/m" src="SIM" />
           <Row k="Unutrašnji prečnik" v={n1(g.D * 1000)} u="mm" src="DEMO" />
-          <div className="text-[10.5px] text-ink-3 mt-1.5">{slow > 1 ? `Animacija je usporena ${slow}× da bi se kretanje vidjelo.` : 'Animacija u stvarnom vremenu.'}</div>
+          <div className="text-s1 text-ink-3 mt-1.5">{slow > 1 ? `Animacija je usporena ${slow}× da bi se kretanje vidjelo.` : 'Animacija u stvarnom vremenu.'}</div>
         </div>
       }
     />
@@ -153,10 +153,10 @@ function Hx() {
         <div className="p-3">
           <Cap>Temperature duž ploče</Cap>
           <svg width={w} height={h}>
-            <polyline points={line(cf.hot)} fill="none" stroke="#FF5B2E" strokeWidth={2} />
-            <polyline points={line(cf.cold)} fill="none" stroke="#2E9BFF" strokeWidth={2} />
-            <text x={2} y={h - 2} fontSize={9.5} fill="#8C919A" fontFamily="IBM Plex Mono">vrh</text>
-            <text x={w} y={h - 2} fontSize={9.5} fill="#8C919A" fontFamily="IBM Plex Mono" textAnchor="end">dno</text>
+            <polyline points={line(cf.hot)} fill="none" stroke="#FF6A3D" strokeWidth={2} />
+            <polyline points={line(cf.cold)} fill="none" stroke="#4AA8FF" strokeWidth={2} />
+            <text x={2} y={h - 2} fontSize={12} fill="#A3A9AC" fontFamily="Barlow Semi Condensed">vrh</text>
+            <text x={w} y={h - 2} fontSize={12} fill="#A3A9AC" fontFamily="Barlow Semi Condensed" textAnchor="end">dno</text>
           </svg>
           <Row k="Primar" v={`${n1(s.tPrim)} → ${n1(s.tPrimRet)}`} u="°C" src="DEMO" color="#FF7A4F" />
           <Row k="Krug zgrade" v={`${n1(s.tRet)} → ${n1(s.tSup)}`} u="°C" src="SIM" color="#5AB0FF" />
@@ -166,8 +166,8 @@ function Hx() {
           <Row k="Protok primara" v={n2((s.mPrim / RHO) * 3600)} u="m³/h" src="SIM" />
           <Row k="Provjera ṁ·c·ΔT" v={n1((s.mPrim * CP * (s.tPrim - s.tPrimRet)) / 1000)} u="kW" src="PRORAČUN" />
           <div className="mt-1"><Slider label="Razmakni ploče" value={gap} min={0.12} max={0.45} step={0.01} fmt={(v) => `${n0(((v - 0.12) / 0.33) * 100)} %`} src={null} onChange={setGap} /></div>
-          <div className="h-[5px] rounded-[1px] mt-1.5" style={{ background: RAMP_CSS }} />
-          <div className="flex justify-between mono text-[9.5px] text-ink-3 mt-0.5"><span>25 °C</span><span>≥ 90 °C</span></div>
+          <div className="h-[5px] mt-1.5" style={{ background: RAMP_CSS }} />
+          <div className="flex justify-between mono text-s1 text-ink-3 mt-0.5"><span>25 °C</span><span>≥ 90 °C</span></div>
         </div>
       }
     />

@@ -65,7 +65,7 @@ export function PipeNetwork() {
     hi.needsUpdate = true;
   }, [sel, step, geo]);
 
-  const whole = view.mode === 'presjek' && view.section.pipes;
+  const whole = view.section.on && view.section.pipes;
   useEffect(() => { mat.clippingPlanes = whole ? [cutPlane] : clipPlanes; mat.needsUpdate = true; }, [mat, whole]);
 
   // dinamički atributi iz simulacije
@@ -119,7 +119,7 @@ export function PipeNetwork() {
     flowUniforms.uSel.value = sel?.kind === 'seg' ? sel.idx : -1;
     flowUniforms.uHover.value = hoverSeg.current;
     flowUniforms.uFloor.value = view.floor === null ? -9 : view.floor;
-    const ghostTarget = view.mode === 'puni' || view.mode === 'termalna' || view.mode === 'gubici' ? 1 : 0;
+    const ghostTarget = (view.mode === 'puni' && !view.section.on) || view.mode === 'termalna' ? 1 : 0;
     if (ver.current !== explodeState.version) {
       ver.current = explodeState.version;
       const p = geo.attributes.position as THREE.BufferAttribute;
@@ -163,7 +163,7 @@ export const segOnFloor = (i: number) => { const f = useSim.getState().view.floo
 /** na nivou cijele zgrade klik bira sprat, a ne sitnu cijev iza njega (osim u prikazu instalacije i presjeku) */
 export const blocked = () => {
   const v = useSim.getState().view;
-  return !!skinKind(v) || (v.floor === null && v.mode !== 'instalacija' && v.mode !== 'presjek');
+  return !!skinKind(v) || (v.floor === null && v.mode !== 'instalacija' && !v.section.on);
 };
 
 export const segVelocity = (m: number, D: number) => m / (RHO * Math.PI * D * D * 0.25);

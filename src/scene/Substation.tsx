@@ -29,7 +29,7 @@ export function Substation() {
       skid: mk('#3B4048', { metalness: 0.4 }),
     };
   }, []);
-  const outline = useRef<THREE.Mesh>(null);
+  const outline = useRef<THREE.LineSegments>(null);
 
   useFrame(() => {
     const st = useSim.getState();
@@ -71,7 +71,9 @@ export function Substation() {
         ))}
       </group>
       {/* cirkulaciona pumpa */}
-      <group position={[0.35, -1.55, -2.6]}>
+      <group position={[0.35, -1.55, -2.6]}
+        onClick={(e) => { if (e.delta > 4) return; e.stopPropagation(); useSim.getState().select({ kind: 'pump' }); }}
+        onPointerOver={(e) => { e.stopPropagation(); useSim.getState().setHover('Cirkulaciona pumpa'); }} onPointerOut={() => useSim.getState().setHover(null)}>
         <mesh material={mats.pump} userData={{ pick: 'sub' }}><cylinderGeometry args={[0.12, 0.12, 0.22, 24]} /></mesh>
         <mesh material={mats.dark} position={[0.18, 0, 0]} rotation={[0, 0, Math.PI / 2]} userData={{ pick: 'sub' }}><cylinderGeometry args={[0.09, 0.09, 0.2, 24]} /></mesh>
         <mesh material={mats.screen} position={[0.29, 0, 0]} rotation={[0, 0, Math.PI / 2]} userData={{ pick: 'sub' }}><cylinderGeometry args={[0.05, 0.05, 0.02, 24]} /></mesh>
@@ -93,10 +95,9 @@ export function Substation() {
       {/* veze primar → izmjenjivač */}
       <mesh material={mats.red} position={[0.55, -2.15, -3.25]} userData={{ pick: 'sub' }}><sphereGeometry args={[0.06, 12, 12]} /></mesh>
       <mesh material={mats.pump} position={[-0.55, -2.15, -3.25]} userData={{ pick: 'sub' }}><sphereGeometry args={[0.06, 12, 12]} /></mesh>
-      <mesh ref={outline} position={[px, B + 0.7, pz]} visible={false} raycast={() => null}>
-        <boxGeometry args={[3.2, 1.5, 1.7]} />
-        <meshBasicMaterial color={C.amber} wireframe transparent opacity={0.5} />
-      </mesh>
+      <lineSegments ref={outline} position={[px, B + 0.7, pz]} visible={false} raycast={() => null}>
+        <edgesGeometry args={[new THREE.BoxGeometry(3.2, 1.5, 1.7)]} /><lineBasicMaterial color={C.sel} toneMapped={false} />
+      </lineSegments>
     </group>
   );
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useSim, ViewMode } from '../store/useSim';
+import { useSim, ViewMode as VM, cutOpen } from '../store/useSim';
 import { calcAssembly } from '../engine/envelope';
 import { GEO } from '../engine/building';
 import { buildShell, edgesOf } from './shellGeometry';
@@ -10,6 +10,7 @@ import { C } from './theme';
 import { FloorGroup } from './FloorGroup';
 import { skinKind } from './ThermalSkin';
 
+type ViewMode = VM | 'presjek';
 type Cat = 'wall' | 'ins' | 'slab' | 'frames' | 'glass' | 'sills' | 'balcony' | 'balconyGlass' | 'partitions' | 'stairs' | 'roof' | 'roofIns' | 'basement';
 
 interface Ctx {
@@ -58,6 +59,7 @@ function target(cat: Cat, c: Ctx): FadeTarget {
       case 'basement': return { op: 1, color: C.concrete };
     }
   }
+  if (m === 'zicani') return { op: 0, color: '#888' };
   const inst = m === 'instalacija';
   const g = inst ? 0.35 : 1;
   // nivo sprata: tlocrt i pregrade postaju čitljivi
@@ -93,7 +95,7 @@ function edgeOp(mode: ViewMode) {
     case 'rendgen': return 0.3;
     case 'termalna': return 0.2;
     case 'instalacija': return 0.11;
-    case 'gubici': return 0.1;
+    case 'zicani': return 0.75;
   }
 }
 
@@ -127,7 +129,7 @@ export function BuildingShell() {
   }), [shell]);
 
   const ctx: Ctx = {
-    mode: view.mode,
+    mode: cutOpen(view) ? 'presjek' : view.mode,
     insColor: insLayer?.color ?? '#E9E5D8',
     roofInsColor: roofLayer?.color ?? '#E9E5D8',
     frameColor: win.frameColor,
@@ -136,9 +138,9 @@ export function BuildingShell() {
     focus: view.floor !== null || view.gaps.some((g) => g > 0.4),
     sel: sel?.kind === 'envelope' ? sel.el : sel?.kind === 'windows' ? 'windows' : null,
   };
-  const pickShell = view.mode === 'puni' || view.mode === 'presjek' || ctx.skin;
-  const eOp = ctx.skin ? 0.35 : edgeOp(view.mode);
-  const eCol = ctx.skin ? '#0A0B0D' : view.mode === 'puni' || view.mode === 'presjek' ? '#1A1C1F' : C.edge;
+  const pickShell = view.mode === 'puni' || ctx.skin;
+  const eOp = ctx.skin ? 0.35 : edgeOp(ctx.mode);
+  const eCol = ctx.skin ? '#0A0B0D' : view.mode === 'puni' ? '#1A1C1F' : C.edge;
 
   const click = (k: 'wall' | 'roof' | 'floor' | 'windows') => (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 4) return;
@@ -169,7 +171,7 @@ export function BuildingShell() {
           <FadeMesh side={THREE.DoubleSide} geometry={g.partitions} t={T('partitions', f)} />
           <FadeMesh geometry={g.stairs} t={T('stairs', f)} />
           <FadeLines geometry={edges.floors[f].wall} op={eF(f)} color={eCol} />
-          <FadeLines geometry={edges.floors[f].ins} op={eF(f) * 0.6} color={view.mode === 'presjek' || view.mode === 'rendgen' ? ctx.insColor : eCol} />
+          <FadeLines geometry={edges.floors[f].ins} op={eF(f) * 0.6} color={view.mode === 'rendgen' ? ctx.insColor : eCol} />
           <FadeLines geometry={edges.floors[f].slab} op={eF(f)} color={eCol} />
           <FadeLines geometry={edges.floors[f].parts} op={view.mode === 'puni' ? 0 : eF(f) * 0.7} color={eCol} />
           <FadeLines geometry={edges.floors[f].frames} op={view.mode === 'puni' ? 0 : eF(f) * 0.5} color={eCol} />

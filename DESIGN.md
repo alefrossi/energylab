@@ -70,67 +70,48 @@ src/
 Tok podataka: `store (ulazi) → engine.simulate() → rezultati → scena + UI`.
 Simulacija je deterministička i brza (< 5 ms), pa se računa pri svakoj promjeni ulaza.
 
-## 4. Vizuelni sistem
+## 4. Vizuelni sistem v3: živi tehnički crtež
+
+**Načelo:** zgrada je aplikacija. Elementi interfejsa dolaze iz tehničkog crteža: visinske kote, pokazne linije, presjek, tlocrt i sastavnica. Ništa ne lebdi, sve je usidreno uz ivice.
 
 ### 4.1 Boje
 | Token | Hex | Upotreba |
 |---|---|---|
-| `bg` | `#0A0B0D` | pozadina aplikacije / viewport |
-| `panel` | `#101216` | paneli |
-| `raised` | `#161A1F` | polja, aktivni redovi |
-| `line` | `rgba(255,255,255,.07)` | tanki separatori |
-| `ink` | `#E9E6DF` | primarni tekst (topla bijela) |
-| `ink-2` | `#8C919A` | sekundarni tekst |
-| `ink-3` | `#565B64` | oznake, jedinice |
-| `amber` | `#F2A93B` | primarni akcent, selekcija, aktivni alat |
-| `supply` | `#FF5B2E` | polazni vod |
-| `return` | `#2E9BFF` | povratni vod |
-| `ok` | `#58B88A` | normalan rad (suzdržano) |
-| `warn` | `#F2A93B` | upozorenje |
-| `crit` | `#FF3D3D` | kritičan alarm |
+| `scene` | `#2B2F32` | pozadina modela |
+| `panel` / `hover` | `#1B1E20` / `#2E3336` | trake, alati, inspektor |
+| `line` / `line2` | `#383D41` / `#4B5155` | separatori / ivice panela |
+| `ink` / `ink-2` / `ink-3` | `#E6E8E8` / `#A3A9AC` / `#838A8E` | tekst |
+| `amber` | `#E9A23B` | samo aktivna kontrola; kao upozorenje uvijek uz trougao |
+| `crit` | `#F0524A` | samo kritičan alarm |
+| `supply` / `ret` | `#FF6A3D` / `#4AA8FF` | polaz / povrat |
 
-Nema ljubičaste, nema velikih gradijenata. Termalna skala: `#2E9BFF → #34C6C1 → #E8D36A → #FF8A2E → #FF3D3D`.
+Izbor u 3D je bijela kontura, jer se amber gubi u toplotnoj skali. U presjek-vodiču boju dobija samo stan koji odstupa.
 
-### 4.2 Tipografija
-- **IBM Plex Sans** – UI tekst (400/500/600). Latin-ext za č ć š ž đ.
-- **IBM Plex Mono** – sve brojčane vrijednosti, jedinice, kodovi komponenti.
-- Naslovi sekcija: 10.5 px, uppercase, razmak 0.14em, sa rednim brojem (`02 — KRIVA GRIJANJA`).
-- Vrijednosti: mono, tabularne cifre, jedinica sitnije i tamnije.
+### 4.2 Slova i mjere
+- Barlow Semi Condensed, poravnate cifre. IBM Plex Mono samo za formule (`.fx`).
+- Četiri veličine: 12, 14, 18, 28 px (`text-s1..s4`). Razmaci 4, 8, 12, 16, 24 px. Oštri uglovi, bez sjenki i zamućenja.
 
 ### 4.3 Raspored
-```
-┌───────────────────────────────────────────────────────────────────────────┐
-│ TOP BAR 48px: logo · projekat · status simulacije · ključne veličine · ▶ │
-├──┬──────────────┬──────────────────────────────────────────┬─────────────┤
-│R │ LIJEVI PANEL │              3D VIEWPORT                 │ INSPEKTOR   │
-│A │ 300px        │  (režimi prikaza, rez po etaži, legenda) │ 340px       │
-│I │ modul        │                                          │ + ASISTENT  │
-│L │              ├──────────────────────────────────────────┤             │
-│  │              │ TIMELINE 24h + TELEMETRIJA 176px         │             │
-└──┴──────────────┴──────────────────────────────────────────┴─────────────┘
-```
-- Radijus 2 px. Paneli: 1 px linija, bez sjenki. Uglovi viewporta: tehnički "crop marks".
-- Gustina: redovi 28 px, razmak 8/12/16 px.
+| Dio | Fajl | Pravilo |
+|---|---|---|
+| Komandna traka, 36 px | `ui/CommandBar.tsx` | projekat, putanja, varijanta, alarmi, Ctrl+K |
+| Radni prostori, 44 px | `ui/Rail.tsx` | 7 prostora; alati se otvaraju i zatvaraju |
+| Presjek-vodič | `ui/Navigator.tsx` | 20 stanova + tlocrt otvorenog sprata; zamjenjuje stablo |
+| Inspektor | `ui/Inspector.tsx`, `ui/describe.ts` | samo uz izbor: vrijednost, zašto, formula |
+| Prikaz i alati, sastavnica, vrijeme | `ui/Instruments.tsx` | prikaz (šta vidim) odvojen od alata (rez, razdvajanje) |
+| Pretraga | `ui/Palette.tsx` | svi dijelovi i komande |
 
-### 4.4 Režimi 3D prikaza
-| Režim | Opis |
-|---|---|
-| Puni prikaz | realni materijali fasade |
-| Rendgen | omotač 6–10 % neprozirnosti + tanke ivice; instalacija svijetli |
-| Presjek | rez po visini (slider) – vidi se sastav zida |
-| Instalacija | samo cijevi, radijatori, podstanica; zgrada kao "ghost" linije |
-| Termalna mapa | stanovi obojeni po temperaturi zraka |
-| Toplotni gubici | fasada obojena po toplotnom fluksu q = U·ΔT (W/m²) |
+### 4.4 Stanje
+- **Varijanta** sadrži samo mjere na omotaču. Postojeće stanje se ne mijenja: prva izmjena otvara novu varijantu. Pogonski uslovi su zajednički, pa je poređenje pošteno.
+- **Projekat** je lokalni fajl `.energylab` (JSON): ulazi, sat, varijante, pogledi. Nema naloga ni servera.
 
-Izolacija etaže: odabrana etaža puna, ostale 4 % neprozirnosti.
+### 4.5 Prečice
+`Ctrl+K` pretraga, `Ctrl+S` čuvanje, `1–7` prostori, `Esc` nivo nazad, `Backspace` prethodni kadar, `Tab` sakrij interfejs, razmak pokreće dan.
 
-### 4.5 Animacija
-- UI: Framer Motion, 160–220 ms, `easeOut`, bez "bounce".
-- 3D: neprozirnost se interpolira (λ ≈ 6/s); kamera `CameraControls` sa glatkim prelazom.
-- **Tok vode**: shader na spojenoj geometriji cijevi. Svaki vrh nosi τ = vrijeme putovanja od izvora
-  (τ = ∫ ds / v). Puls se crta kao `fract(τ·f − t)`; zbog toga puls prirodno usporava kada se protok
-  grana i smanji, i ubrzava u vertikalama. Brzina animacije je realna brzina × faktor prikaza.
-  Boja: porodica boja (polaz/povrat) × temperatura; u termalnom režimu čista temperaturna skala. Bloom samo na pulsevima.
+### 4.6 Faze
+1. Okvir, dizajn sistem, prostor Zgrada (urađeno).
+2. Mreža (hidraulička šema), Toplotna analiza, Simulacija (poređenje varijanti). Sada koriste ranije panele u novom okviru.
+3. Dijagnostika (traka događaja), Ekonomija (tabela varijanti, zgrada ~40 %), Nadzor (CSV mjerenja).
 
 ## 5. 3D scena – geometrija (proceduralna)
 

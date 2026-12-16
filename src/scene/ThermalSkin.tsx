@@ -109,7 +109,7 @@ export function thermalScale(kind: ThermalKind, te: number, tSet: number) {
 }
 
 export const skinKind = (v: { mode: string; thermal: ThermalKind }): ThermalKind | null =>
-  v.mode === 'gubici' ? 'gubici' : v.mode === 'termalna' && v.thermal !== 'unutra' ? v.thermal : null;
+  v.mode === 'termalna' && v.thermal !== 'unutra' ? v.thermal : null;
 
 const col = new THREE.Color();
 

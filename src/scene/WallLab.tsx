@@ -88,7 +88,7 @@ function LayerMesh({ l, i, n, z, d, sel, heat, onPick }: { l: Layer; i: number; 
     const map = heat ? null : texture(l);
     if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
     mat.color.lerp(tint.set(heat ?? '#ffffff'), k);
-    mat.emissive.set(sel ? '#F2A93B' : '#000000');
+    mat.emissive.set(sel ? '#FFFFFF' : '#000000');
     mat.emissiveIntensity = 0.16;
     if (ref.current) { ref.current.position.z = st.current.z; ref.current.scale.z = Math.max(0.001, st.current.d); }
   });
@@ -97,7 +97,7 @@ function LayerMesh({ l, i, n, z, d, sel, heat, onPick }: { l: Layer; i: number; 
     <>
       <group ref={ref}>
         <mesh geometry={geo} material={mat} castShadow receiveShadow onClick={(e) => { if (e.delta > 4) return; e.stopPropagation(); onPick(); }} />
-        <lineSegments geometry={edge}><lineBasicMaterial color={sel ? '#F2A93B' : '#0A0B0D'} transparent opacity={sel ? 1 : 0.5} /></lineSegments>
+        <lineSegments geometry={edge}><lineBasicMaterial color={sel ? '#FFFFFF' : '#0A0B0D'} transparent opacity={sel ? 1 : 0.5} /></lineSegments>
       </group>
       {ins && [[0.32, 0.28], [0.32, 0.95], [0.62, 0.6]].map(([x, y], k) => (
         <mesh key={k} position={[-W / 2 + (i / n) * W * 0.8 + x * 0.42, y, z + d + 0.004]} rotation={[Math.PI / 2, 0, 0]}>
@@ -147,7 +147,7 @@ export function WallLab({ pick, setPick, explode, heat, ratio }: { pick: string 
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   return (
     <Canvas shadows dpr={[1, 2]} camera={{ position: [2.3, 1.3, 3.6], fov: 34, near: 0.05, far: 60 }} onPointerMissed={() => setPick(null)}>
-      <color attach="background" args={['#0D0F12']} />
+      <color attach="background" args={['#33383C']} />
       <ambientLight intensity={0.5} />
       <directionalLight position={[2.4, 4, 4]} intensity={2.1} color="#FFF1DC" castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-2} shadow-camera-right={2} shadow-camera-top={2.5} shadow-camera-bottom={-1} shadow-bias={-0.0006} />
       <directionalLight position={[-3, 2, 1]} intensity={0.5} color="#9EC3FF" />
@@ -162,7 +162,7 @@ export function WallLab({ pick, setPick, explode, heat, ratio }: { pick: string 
           </Html>
         ))}
         <HeatFlow zs={zs} T={pr.points.map((p) => p.T)} ratio={ratio} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, mid]} receiveShadow><circleGeometry args={[2.6, 64]} /><meshStandardMaterial color="#14171B" roughness={1} /></mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, mid]} receiveShadow><planeGeometry args={[30, 30]} /><shadowMaterial opacity={0.35} /></mesh>
       </group>
       <OrbitControls makeDefault enableDamping minDistance={1.2} maxDistance={7} maxPolarAngle={1.62} target={[0.55, -0.02, 0]} />
     </Canvas>

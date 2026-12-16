@@ -111,7 +111,7 @@ const fragment = /* glsl */ `
     col += base * streak * (1.4 + 1.6 * core) * uShowFlow * alive * clamp(0.5 + vFlow * 0.6, 0.5, 1.3);
 
     // selekcija / hover
-    if (abs(vSeg - uSel) < 0.5) col = mix(col, vec3(1.0, 0.70, 0.25) * 1.6, 0.35 + 0.35 * fres);
+    if (abs(vSeg - uSel) < 0.5) col = mix(col, vec3(1.25), 0.35 + 0.35 * fres);
     else if (abs(vSeg - uHover) < 0.5) col += vec3(0.25, 0.2, 0.12) * fres * 2.0;
 
     float a = 1.0;

@@ -44,13 +44,14 @@ function Rad({ idx, geo }: { idx: number; geo: THREE.BufferGeometry }) {
   const r = MODEL.radiators[idx];
   const apt = MODEL.aptById[r.aptId];
   const mesh = useRef<THREE.Mesh>(null);
-  const sel = useRef<THREE.Mesh>(null);
+  const sel = useRef<THREE.LineSegments>(null);
   const mat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ color: '#cccccc', roughness: 0.42, metalness: 0.15, transparent: true });
     m.clippingPlanes = clipPlanes;
     return m;
   }, []);
-  const selMat = useMemo(() => new THREE.MeshBasicMaterial({ color: C.amber, wireframe: true, transparent: true, opacity: 0.9 }), []);
+  const selMat = useMemo(() => new THREE.LineBasicMaterial({ color: C.sel, toneMapped: false }), []);
+  const selGeo = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), []);
 
   const rotY = r.along === 'x' ? (apt.sz === 1 ? Math.PI : 0) : -apt.sx * (Math.PI / 2);
 
@@ -63,7 +64,7 @@ function Rad({ idx, geo }: { idx: number; geo: THREE.BufferGeometry }) {
     mat.emissive.lerp(tmp, k);
     mat.emissiveIntensity = 0.1 + 0.55 * Math.min(1, Math.max(0, (rs.tMean - 28) / 50));
     const focus = st.view.floor;
-    let op = st.view.mode === 'puni' || skinKind(st.view) ? 0.25 : 1;
+    let op = (st.view.mode === 'puni' && !st.view.section.on) || skinKind(st.view) ? 0.25 : 1;
     if (focus !== null && focus !== apt.floor) op = focus > apt.floor ? 0.1 : 0;
     const act = activeApt();
     if (act && act !== r.aptId) op *= 0.2;
@@ -93,9 +94,7 @@ function Rad({ idx, geo }: { idx: number; geo: THREE.BufferGeometry }) {
         onPointerOver={(e) => { e.stopPropagation(); useSim.getState().setHover(`${r.id} · ${r.label}`); }}
         onPointerOut={() => useSim.getState().setHover(null)}
       />
-      <mesh ref={sel} scale={[r.length + 0.08, 0.68, 0.16]} material={selMat} visible={false} raycast={() => null}>
-        <boxGeometry />
-      </mesh>
+      <lineSegments ref={sel} geometry={selGeo} scale={[r.length + 0.08, 0.68, 0.16]} material={selMat} visible={false} raycast={() => null} />
     </group>
   );
 }

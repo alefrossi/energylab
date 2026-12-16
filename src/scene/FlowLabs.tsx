@@ -11,7 +11,7 @@ const rnd = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return 
 function Lights() {
   return (
     <>
-      <color attach="background" args={['#0D0F12']} />
+      <color attach="background" args={['#33383C']} />
       <ambientLight intensity={0.45} />
       <directionalLight position={[3, 5, 4]} intensity={1.8} color="#FFF1DC" />
       <directionalLight position={[-4, 1, -2]} intensity={0.5} color="#9EC3FF" />
@@ -71,8 +71,8 @@ function Pipe({ v, Re, lambda, T, D, slow }: { v: number; Re: number; lambda: nu
       {/* vektori brzine u osi cijevi */}
       {ring(L / 2 - 0.1).map((a, i) => (
         <group key={i} position={[a.x, a.y, 0]}>
-          <mesh position={[a.l / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.012, 0.012, a.l, 8]} /><meshBasicMaterial color="#F2A93B" toneMapped={false} /></mesh>
-          <mesh position={[a.l + 0.04, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><coneGeometry args={[0.035, 0.1, 12]} /><meshBasicMaterial color="#F2A93B" toneMapped={false} /></mesh>
+          <mesh position={[a.l / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.012, 0.012, a.l, 8]} /><meshBasicMaterial color="#E6E8E8" toneMapped={false} /></mesh>
+          <mesh position={[a.l + 0.04, 0, 0]} rotation={[0, 0, -Math.PI / 2]}><coneGeometry args={[0.035, 0.1, 12]} /><meshBasicMaterial color="#E6E8E8" toneMapped={false} /></mesh>
         </group>
       ))}
     </group>

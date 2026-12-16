@@ -23,8 +23,8 @@ export function SectionDiagram({ a, Ti, Te, w = 268, h = 150 }: { a: Assembly; T
           <circle cx="2" cy="2" r="0.8" fill="rgba(0,0,0,0.25)" />
         </pattern>
       </defs>
-      <text x={4} y={10} fontSize="9" fill="#565B64" fontFamily="IBM Plex Mono">UNUTRA</text>
-      <text x={w - 4} y={10} fontSize="9" fill="#565B64" fontFamily="IBM Plex Mono" textAnchor="end">VANI</text>
+      <text x={4} y={10} fontSize={12} fill="#838A8E" fontFamily="Barlow Semi Condensed">UNUTRA</text>
+      <text x={w - 4} y={10} fontSize={12} fill="#838A8E" fontFamily="Barlow Semi Condensed" textAnchor="end">VANI</text>
       {a.layers.map((l) => {
         const x0 = X(x); x += l.d; const x1 = X(x);
         const kind = matById(l.matId).kind;
@@ -33,24 +33,24 @@ export function SectionDiagram({ a, Ti, Te, w = 268, h = 150 }: { a: Assembly; T
             <rect x={x0} y={14} width={Math.max(0.8, x1 - x0)} height={h - 30} fill={l.color} opacity={0.92} />
             {kind === 'insulation' && <rect x={x0} y={14} width={Math.max(0.8, x1 - x0)} height={h - 30} fill="url(#hatch)" />}
             {kind === 'structure' && <rect x={x0} y={14} width={Math.max(0.8, x1 - x0)} height={h - 30} fill="url(#dots)" />}
-            {l.isNew && <rect x={x0} y={h - 15} width={Math.max(0.8, x1 - x0)} height={2} fill="#F2A93B" />}
+            {l.isNew && <rect x={x0} y={h - 15} width={Math.max(0.8, x1 - x0)} height={2} fill="#E9A23B" />}
           </g>
         );
       })}
       {/* rosište */}
-      <line x1={0} x2={w} y1={Y(pr.dew)} y2={Y(pr.dew)} stroke="#2E9BFF" strokeDasharray="3 3" strokeWidth={1} opacity={0.7} />
-      <text x={w - 4} y={Y(pr.dew) - 3} fontSize="9" fill="#5AB0FF" fontFamily="IBM Plex Mono" textAnchor="end">rosište {n1(pr.dew)}°</text>
+      <line x1={0} x2={w} y1={Y(pr.dew)} y2={Y(pr.dew)} stroke="#4AA8FF" strokeDasharray="3 3" strokeWidth={1} opacity={0.7} />
+      <text x={w - 4} y={Y(pr.dew) - 3} fontSize={12} fill="#5AB0FF" fontFamily="Barlow Semi Condensed" textAnchor="end">rosište {n1(pr.dew)}°</text>
       {/* profil temperature */}
-      <polyline points={pts} fill="none" stroke="#0A0B0D" strokeWidth={3.5} strokeLinejoin="round" />
+      <polyline points={pts} fill="none" stroke="#16191B" strokeWidth={3.5} strokeLinejoin="round" />
       <polyline points={pts} fill="none" stroke="#FFD27A" strokeWidth={1.6} strokeLinejoin="round" />
       {pr.points.map((p, i) => <circle key={i} cx={X(p.x)} cy={Y(p.T)} r={1.8} fill="#FFD27A" />)}
       {pr.condensationAt !== null && (
-        <circle cx={X(pr.points[pr.condensationAt].x)} cy={Y(pr.points[pr.condensationAt].T)} r={5} fill="none" stroke="#FF3D3D" strokeWidth={1.5} />
+        <circle cx={X(pr.points[pr.condensationAt].x)} cy={Y(pr.points[pr.condensationAt].T)} r={5} fill="none" stroke="#F0524A" strokeWidth={1.5} />
       )}
-      <text x={4} y={yTi - 4} fontSize="10" fill="#FF8A5C" fontFamily="IBM Plex Mono">{n1(Ti)}°</text>
-      <text x={w - 4} y={yTe - 4} fontSize="10" fill="#5AB0FF" fontFamily="IBM Plex Mono" textAnchor="end">{n1(Te)}°</text>
-      <text x={X(0) + 2} y={h - 3} fontSize="9" fill="#8C919A" fontFamily="IBM Plex Mono">T_si {n1(pr.tsi)}°</text>
-      <text x={w - air} y={h - 3} fontSize="9" fill="#565B64" fontFamily="IBM Plex Mono" textAnchor="end">{(total * 100).toFixed(1).replace('.', ',')} cm</text>
+      <text x={4} y={yTi - 4} fontSize={12} fill="#FF8A5C" fontFamily="Barlow Semi Condensed">{n1(Ti)}°</text>
+      <text x={w - 4} y={yTe - 4} fontSize={12} fill="#5AB0FF" fontFamily="Barlow Semi Condensed" textAnchor="end">{n1(Te)}°</text>
+      <text x={X(0) + 2} y={h - 3} fontSize={12} fill="#A3A9AC" fontFamily="Barlow Semi Condensed">T_si {n1(pr.tsi)}°</text>
+      <text x={w - air} y={h - 3} fontSize={12} fill="#838A8E" fontFamily="Barlow Semi Condensed" textAnchor="end">{(total * 100).toFixed(1).replace('.', ',')} cm</text>
     </svg>
   );
 }

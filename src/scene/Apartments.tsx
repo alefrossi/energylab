@@ -36,7 +36,7 @@ function AptVolume({ id }: { id: string }) {
     return m;
   }, []);
   const emat = useMemo(() => {
-    const m = new THREE.LineBasicMaterial({ color: C.amber, transparent: true, opacity: 0, depthWrite: false });
+    const m = new THREE.LineBasicMaterial({ color: C.sel, transparent: true, opacity: 0, depthWrite: false });
     m.clippingPlanes = clipPlanes;
     return m;
   }, []);
@@ -55,7 +55,7 @@ function AptVolume({ id }: { id: string }) {
     if (!visibleFloor) op *= 0.1;
     const k = Math.min(1, dt * 7);
     mat.opacity += (op - mat.opacity) * k;
-    mat.color.lerp(tmp.set(C.amber), k);
+    mat.color.lerp(tmp.set(C.sel), k);
     emat.opacity += ((isSel && mode !== 'puni' ? 0.95 : 0) - emat.opacity) * k;
     if (ref.current) ref.current.visible = true;
     if (edgeRef.current) edgeRef.current.visible = emat.opacity > 0.01;
@@ -64,7 +64,7 @@ function AptVolume({ id }: { id: string }) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 4) return;
     const st = useSim.getState();
-    if (st.view.mode === 'puni' || skinKind(st.view)) return;
+    if ((st.view.mode === 'puni' && !st.view.section.on) || skinKind(st.view)) return;
     if (blocked()) { e.stopPropagation(); st.goFloor(a.floor); return; }
     if (st.view.floor !== null && st.view.floor !== a.floor) return;
     // specifičniji objekat (radijator, cijev, podstanica) ima prednost

@@ -17,6 +17,9 @@ export type Selection =
   | { kind: 'rad'; idx: number }
   | { kind: 'seg'; idx: number }
   | { kind: 'substation' }
+  | { kind: 'pump' }
+  | { kind: 'rvalve'; r: number }
+  | { kind: 'trv'; idx: number }
   | { kind: 'envelope'; el: ElementKey }
   | { kind: 'windows' }
   | null;
@@ -153,7 +156,7 @@ export function buildInsights({ s, inp, day, dayAlt, alarms }: InsightCtx): Insi
     out.push({
       id: 'wall', tone: 'tip', title: 'Vanjski zidovi – najveći gubitak omotača', show: { kind: 'walls' },
       body: `Zidovi nose ${((cur.byElem.zidovi / cur.loss) * 100).toFixed(0)} % transmisijskih i ventilacijskih gubitaka (U = ${wallU.toFixed(2)} W/m²K). Sa 12 cm kamene vune U pada na ${calcAssembly(ins).U.toFixed(2)} W/m²K.`,
-      metric: `−${n0(save)} kWh/god · ≈${n0(save * ECON.priceKWh)} KM/god`,
+      metric: `−${n0(save)} kWh/god · ≈${n0(save * ECON.priceKWh)} KM/god, demo cijena`,
       action: { label: 'Dodaj 12 cm kamene vune', patch: { envelope: { ...inp.envelope, wall: ins } } },
     });
   }

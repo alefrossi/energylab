@@ -7,11 +7,18 @@ import { Economics, economics } from '../engine/annual';
 import { MODEL } from '../engine/building';
 import { Side } from '../engine/rooms';
 import { JOURNEY } from '../engine/journey';
+import type { Assembly, ElementKey } from '../engine/envelope';
+import type { WindowSpec } from '../engine/windows';
+import { cameraApi } from '../scene/cameraApi';
 
-export type ViewMode = 'puni' | 'rendgen' | 'presjek' | 'instalacija' | 'termalna' | 'gubici';
-export type Tab = 'objekat' | 'mreza' | 'kriva' | 'omotac' | 'prozori' | 'alarmi' | 'ekonomija';
+/** Prikaz (šta vidim). Rez i razdvajanje su zasebni alati koji rade u svakom prikazu. */
+export type ViewMode = 'puni' | 'rendgen' | 'zicani' | 'instalacija' | 'termalna';
+export type Space = 'zgrada' | 'mreza' | 'toplota' | 'simulacija' | 'dijagnostika' | 'ekonomija' | 'nadzor';
+/** Varijanta sanacije: mjere na omotaču. Pogonski uslovi su zajednički, pa je poređenje pošteno. */
+export interface Variant { id: string; name: string; envelope: Record<ElementKey, Assembly>; win: WindowSpec }
+export interface SavedView { name: string; pose: Pose; view: ViewState }
 export type Pose = { p: [number, number, number]; t: [number, number, number] };
-export type CamKind = 'home' | 'top' | 'south' | 'north' | 'east' | 'west' | 'selection' | 'floor' | 'side' | 'pose';
+export type CamKind = 'home' | 'top' | 'south' | 'north' | 'east' | 'west' | 'selection' | 'floor' | 'side' | 'pose' | 'back';
 export type CamCmd = { kind: CamKind; nonce: number; pose?: Pose; side?: Side };
 export type ThermalKind = 'povrsina' | 'gubici' | 'unutra' | 'izolacija';
 export type PipeColor = 'vod' | 'temp' | 'brzina' | 'pad';
@@ -27,11 +34,11 @@ export interface ViewState {
   before: boolean; // prikaz originalnog stanja omotača (prije sanacije)
   thermal: ThermalKind;
   gaps: number[]; // razmaci između spratova (m)
-  section: { axis: 'x' | 'y' | 'z'; pos: number; flip: boolean; pipes: boolean }; // pomična ravan (režim presjek)
+  section: { on: boolean; axis: 'x' | 'y' | 'z'; pos: number; flip: boolean; pipes: boolean }; // pomična ravan
   pipeColor: PipeColor;
-  left: boolean; right: boolean; legend: boolean;
-  dock: 'min' | 'norm' | 'max';
 }
+
+export interface ProjectFile { format: 'energylab'; version: 1; inputs: SimInputs; hour: number; variants: Variant[]; variant: string; savedViews: SavedView[] }
 
 interface SimStore {
   inputs: SimInputs;
@@ -42,7 +49,18 @@ interface SimStore {
   view: ViewState;
   sel: Selection;
   hover: string | null;
-  tab: Tab;
+  space: Space;
+  drawer: boolean; // alati radnog prostora
+  uiHidden: boolean;
+  timeline: boolean; // proširena vremenska traka
+  palette: boolean;
+  inspMin: boolean;
+  pins: Exclude<Selection, null>[];
+  finding: string | null;
+  variants: Variant[];
+  variant: string; // 'base' = postojeće stanje
+  savedViews: SavedView[];
+  dirty: boolean;
   cam: CamCmd;
   cur: SimState;
   alarms: Alarm[];
@@ -64,7 +82,17 @@ interface SimStore {
   setView: (p: Partial<ViewState>) => void;
   select: (s: Selection, focus?: boolean) => void;
   setHover: (h: string | null) => void;
-  setTab: (t: Tab) => void;
+  setSpace: (s: Space) => void;
+  ui: (p: Partial<Pick<SimStore, 'drawer' | 'uiHidden' | 'timeline' | 'palette' | 'inspMin' | 'dirty'>>) => void;
+  togglePin: (s: Exclude<Selection, null>) => void;
+  openFinding: (id: string | null) => void;
+  setVariant: (id: string) => void;
+  addVariant: () => void;
+  editVariant: (id: string, name: string | null) => void;
+  saveView: (name: string) => void;
+  openView: (v: SavedView) => void;
+  dropView: (name: string) => void;
+  loadProject: (p: ProjectFile) => void;
   camera: (k: CamKind) => void;
   goFloor: (f: number | null) => void;
   up: () => void;
@@ -120,14 +148,24 @@ export const useSim = create<SimStore>((set, get) => {
     playing: false,
     rate: 1.5,
     view: { mode: 'rendgen', cut: 1, floor: null, flow: true, flowSpeed: 3, before: false,
-      thermal: 'povrsina', gaps: NO_GAPS, section: { axis: 'z', pos: 2.2, flip: false, pipes: true }, pipeColor: 'vod',
-      left: true, right: true, legend: true, dock: 'norm' },
+      thermal: 'povrsina', gaps: NO_GAPS, section: { on: false, axis: 'z', pos: 2.2, flip: false, pipes: true }, pipeColor: 'vod' },
     lab: null,
     highlight: null,
     journey: null,
     sel: null,
     hover: null,
-    tab: 'objekat',
+    space: 'zgrada',
+    drawer: false,
+    uiHidden: false,
+    timeline: false,
+    palette: false,
+    inspMin: false,
+    pins: [],
+    finding: null,
+    variants: [],
+    variant: 'base',
+    savedViews: [],
+    dirty: false,
     cam: { kind: 'home', nonce: 0 },
     cur: first.cur,
     alarms: first.alarms,
@@ -137,9 +175,24 @@ export const useSim = create<SimStore>((set, get) => {
     econ: economics(init, defaultInputs()),
     busy: true,
 
-    setInputs: (p) => apply({ ...get().inputs, ...p }),
+    setInputs: (p) => {
+      const st = get();
+      const inputs = { ...st.inputs, ...p };
+      const extra: Partial<SimStore> = { dirty: true };
+      if (p.envelope || p.win) {
+        // postojeće stanje se ne mijenja: prva izmjena omotača otvara novu varijantu
+        const m = { envelope: inputs.envelope, win: inputs.win };
+        if (st.variant === 'base') {
+          const n = Math.max(0, ...st.variants.map((v) => +(v.id.slice(1)))) + 1;
+          extra.variants = [...st.variants, { id: `v${n}`, name: `Varijanta ${n}`, ...m }];
+          extra.variant = `v${n}`;
+        } else extra.variants = st.variants.map((v) => (v.id === st.variant ? { ...v, ...m } : v));
+        if (st.view.before) extra.view = { ...st.view, before: false };
+      }
+      apply(inputs, extra);
+    },
     setFaults: (p) => apply({ ...get().inputs, faults: { ...get().inputs.faults, ...p } }),
-    resetInputs: () => apply(defaultInputs()),
+    resetInputs: () => apply(defaultInputs(), { variant: 'base', dirty: true }),
     setHour: (h) => {
       const hour = ((h % 24) + 24) % 24;
       const st = get();
@@ -161,26 +214,71 @@ export const useSim = create<SimStore>((set, get) => {
       const st = get();
       const view = { ...st.view };
       // izbor u zgradi otvara odgovarajuću etažu (zgrada → sprat → stan → prostorija → radijator)
-      const apt = !s ? null : s.kind === 'apt' ? s.id : s.kind === 'room' ? s.apt : s.kind === 'rad' ? MODEL.radiators[s.idx].aptId : s.kind === 'seg' ? MODEL.segs[s.idx].aptId ?? null : null;
+      const apt = !s ? null : s.kind === 'apt' ? s.id : s.kind === 'room' ? s.apt : s.kind === 'rad' || s.kind === 'trv' ? MODEL.radiators[s.idx].aptId : s.kind === 'seg' ? MODEL.segs[s.idx].aptId ?? null : null;
       if (apt) view.floor = MODEL.aptById[apt].floor;
-      else if (s?.kind === 'seg' || s?.kind === 'substation' || s?.kind === 'envelope' || s?.kind === 'windows') view.floor = null;
-      if (focus && s && view.mode === 'puni' && (apt || s.kind === 'seg' || s.kind === 'substation')) view.mode = 'rendgen';
-      set({ sel: s, view, hover: null, highlight: null, lab: st.lab === 'pipe' && s?.kind !== 'seg' ? null : st.lab === 'wall' && !(s?.kind === 'envelope' && s.el === 'wall') ? null : st.lab === 'hx' && s?.kind !== 'substation' ? null : st.lab });
+      else if (s?.kind === 'seg' || s?.kind === 'substation' || s?.kind === 'pump' || s?.kind === 'rvalve' || s?.kind === 'envelope' || s?.kind === 'windows') view.floor = null;
+      if (focus && s && view.mode === 'puni' && (s.kind !== 'envelope' && s.kind !== 'windows')) view.mode = 'rendgen';
+      // odabrani dio mora biti vidljiv: teren i termalna koža bi ga inače sakrili
+      if (s && view.mode === 'termalna') {
+        if (s.kind === 'seg' || s.kind === 'substation' || s.kind === 'pump' || s.kind === 'rvalve') view.mode = 'instalacija';
+        else if (apt) view.thermal = 'unutra';
+      }
+      set({ sel: s, view, hover: null, highlight: null, finding: null, inspMin: false, lab: st.lab === 'pipe' && s?.kind !== 'seg' ? null : st.lab === 'wall' && !(s?.kind === 'envelope' && s.el === 'wall') ? null : st.lab === 'hx' && s?.kind !== 'substation' ? null : st.lab });
       if (focus && s) set({ cam: { kind: 'selection', nonce: get().cam.nonce + 1 } });
     },
     setHover: (h) => set({ hover: h }),
-    setTab: (t) => set({ tab: t }),
+    setSpace: (s) => {
+      const st = get();
+      if (st.space === s) return set({ drawer: s === 'zgrada' ? false : !st.drawer });
+      // prostor otvara prikaz koji mu treba; kamera i izbor ostaju isti
+      const mode: Partial<Record<Space, ViewMode>> = { mreza: 'instalacija', toplota: 'termalna', zgrada: st.view.mode };
+      set({ space: s, drawer: s !== 'zgrada', lab: null, view: { ...st.view, mode: mode[s] ?? st.view.mode } });
+    },
+    ui: (p) => set(p as Partial<SimStore>),
+    togglePin: (s) => {
+      const k = JSON.stringify(s), pins = get().pins;
+      set({ pins: pins.some((x) => JSON.stringify(x) === k) ? pins.filter((x) => JSON.stringify(x) !== k) : [...pins.slice(-3), s] });
+    },
+    openFinding: (id) => {
+      const st = get(), it = st.insights.find((x) => x.id === id);
+      if (!it) return set({ finding: null, highlight: null });
+      set({ finding: id, sel: null, lab: null });
+      if (it.show && it.show.kind !== 'sel') get().setHighlight(it.show);
+    },
+    setVariant: (id) => {
+      const st = get(), v = st.variants.find((x) => x.id === id) ?? st.base;
+      apply({ ...st.inputs, envelope: v.envelope, win: v.win }, { variant: id, dirty: true, view: { ...st.view, before: false } });
+    },
+    addVariant: () => {
+      const st = get(), n = Math.max(0, ...st.variants.map((v) => +(v.id.slice(1)))) + 1;
+      set({ variants: [...st.variants, { id: `v${n}`, name: `Varijanta ${n}`, envelope: st.inputs.envelope, win: st.inputs.win }], variant: `v${n}`, dirty: true });
+    },
+    editVariant: (id, name) => {
+      const st = get();
+      if (name !== null) return set({ variants: st.variants.map((v) => (v.id === id ? { ...v, name } : v)), dirty: true });
+      set({ variants: st.variants.filter((v) => v.id !== id), dirty: true });
+      if (st.variant === id) get().setVariant('base');
+    },
+    saveView: (name) => { const st = get(); set({ savedViews: [...st.savedViews.filter((v) => v.name !== name), { name, pose: cameraApi.get(), view: st.view }], dirty: true }); },
+    openView: (v) => set({ sel: null, lab: null, highlight: null, finding: null, view: { ...v.view, before: get().view.before }, cam: { kind: 'pose', pose: v.pose, nonce: get().cam.nonce + 1 } }),
+    dropView: (name) => set({ savedViews: get().savedViews.filter((v) => v.name !== name), dirty: true }),
+    loadProject: (p) => {
+      set({ sel: null, lab: null, highlight: null, finding: null, pins: [] });
+      apply(p.inputs, { hour: p.hour, variants: p.variants, variant: p.variant, savedViews: p.savedViews, dirty: false, view: { ...get().view, before: false } });
+    },
     camera: (k) => set({ cam: { kind: k, nonce: get().cam.nonce + 1 } }),
     goFloor: (f) => {
       const v = get().view;
-      set({ sel: null, hover: null, lab: null, highlight: null, view: { ...v, floor: f, mode: f !== null && v.mode === 'puni' ? 'rendgen' : v.mode }, cam: { kind: 'floor', nonce: get().cam.nonce + 1 } });
+      set({ sel: null, hover: null, lab: null, highlight: null, finding: null, view: { ...v, floor: f, mode: f !== null && v.mode === 'puni' ? 'rendgen' : v.mode }, cam: { kind: 'floor', nonce: get().cam.nonce + 1 } });
     },
     up: () => {
       const st = get();
       const s = st.sel;
       if (st.journey) return st.setJourney(null);
       if (st.lab) return set({ lab: null });
-      if (st.highlight) return set({ highlight: null });
+      if (st.finding || st.highlight) return set({ highlight: null, finding: null });
+      if (s?.kind === 'trv') return st.select({ kind: 'rad', idx: s.idx });
+      if (s?.kind === 'pump' || s?.kind === 'rvalve') return st.select({ kind: 'substation' });
       if (s?.kind === 'rad') { const r = MODEL.radiators[s.idx]; return st.select({ kind: 'room', apt: r.aptId, room: r.room }); }
       if (s?.kind === 'seg' && MODEL.segs[s.idx].aptId) return st.select({ kind: 'apt', id: MODEL.segs[s.idx].aptId! });
       if (s?.kind === 'room') return st.select({ kind: 'apt', id: s.apt });
@@ -188,21 +286,24 @@ export const useSim = create<SimStore>((set, get) => {
       st.goFloor(null);
     },
     setLab: (l) => set({ lab: l }),
-    setHighlight: (h) => set({ highlight: h, cam: h ? { kind: h.kind === 'side' ? 'side' : h.kind === 'roof' ? 'top' : 'home', side: h.kind === 'side' ? h.side : undefined, nonce: get().cam.nonce + 1 } : get().cam, view: h ? { ...get().view, floor: null, cut: 1, gaps: NO_GAPS } : get().view }),
+    setHighlight: (h) => set({ highlight: h, cam: h ? { kind: h.kind === 'side' ? 'side' : h.kind === 'roof' ? 'top' : 'home', side: h.kind === 'side' ? h.side : undefined, nonce: get().cam.nonce + 1 } : get().cam, view: h ? { ...get().view, mode: 'termalna', thermal: 'gubici', floor: null, cut: 1, gaps: NO_GAPS } : get().view }),
     setJourney: (step, playing = true) => {
       const st = get();
       if (step === null) {
-        if (saved) set({ view: { ...saved, left: st.view.left, right: st.view.right, dock: st.view.dock } });
+        if (saved) set({ view: saved });
         saved = null;
         return set({ journey: null, cam: { kind: 'floor', nonce: st.cam.nonce + 1 } });
       }
       if (!st.journey) saved = st.view;
       const j = JOURNEY[step];
       set({
-        journey: { step, playing }, sel: null, lab: null, highlight: null,
+        journey: { step, playing }, finding: null, sel: null, lab: null, highlight: null,
         view: { ...st.view, mode: j.mode, thermal: 'gubici', floor: null, cut: 1, gaps: NO_GAPS, flow: true, pipeColor: 'vod' },
         cam: j.cam === 'fit' ? { kind: 'home', nonce: st.cam.nonce + 1 } : { kind: 'pose', pose: j.cam, nonce: st.cam.nonce + 1 },
       });
     },
   };
 });
+
+/** puni prikaz sa uključenim rezom crta se sa slojevima zida i unutrašnjošću */
+export const cutOpen = (v: ViewState) => v.mode === 'puni' && v.section.on;

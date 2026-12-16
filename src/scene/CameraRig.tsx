@@ -5,6 +5,8 @@ import { CameraControls } from '@react-three/drei';
 import { MODEL, GEO, V3 } from '../engine/building';
 import { useSim } from '../store/useSim';
 import { offY, targetOffs } from './explode';
+import { cameraApi } from './cameraApi';
+import { riserValvePos, trvPos } from './anchor';
 
 const ISO: V3 = [0.72, 0.42, 0.68];
 
@@ -12,7 +14,9 @@ const ISO: V3 = [0.72, 0.42, 0.68];
 export function CameraRig() {
   const ref = useRef<CameraControls>(null);
   const cam = useSim((s) => s.cam);
-  const { left, right, dock, gaps } = useSim((s) => s.view);
+  const { gaps } = useSim((s) => s.view);
+  const drawer = useSim((s) => s.drawer), timeline = useSim((s) => s.timeline), uiHidden = useSim((s) => s.uiHidden);
+  const refit = useRef(false);
   const size = useThree((s) => s.size);
   const aspect = useRef(1.5);
   aspect.current = size.width / Math.max(1, size.height);
@@ -37,7 +41,13 @@ export function CameraRig() {
       go([t[0] + d.x * dist, t[1] + d.y * dist, t[2] + d.z * dist], t);
     };
     const H = GEO.NF * GEO.FH + 2.6 + off[5];
-    const whole = (dir: V3) => fit(dir, [0, (H - 1.6) / 2, 0], 13, (H + 2.6) / 2, 7.2);
+    const whole = (dir: V3) => fit(dir, [0, (H - 1.6) / 2, 0], 13, (H + 2.6) / 2, 7.2, 0.98);
+    // istorija kadrova za Backspace (ne bilježi automatsko uklapanje prozora)
+    if (!refit.current && cam.nonce > 0) {
+      if (cam.kind === 'back') { const b = cameraApi.history.pop(); if (b) go(b.p, b.t); return; }
+      cameraApi.history.push(cameraApi.get());
+      if (cameraApi.history.length > 30) cameraApi.history.shift();
+    }
     switch (cam.kind) {
       case 'home': whole(ISO); break;
       case 'top': fit([0.001, 1, 0.06], [0, H / 2, 0], 13, H / 2, 7.4); break;
@@ -68,6 +78,11 @@ export function CameraRig() {
           const [x, y0, z] = r.pos, y = y0 + off[a.floor];
           if (r.along === 'x') go([x - a.sx * 0.9, y + 1.0, z - a.sz * 2.5], [x, y + 0.08, z]);
           else go([x - a.sx * 2.5, y + 1.0, z - a.sz * 0.9], [x, y + 0.08, z]);
+        } else if (s.kind === 'trv' || s.kind === 'rvalve' || s.kind === 'pump') {
+          const b: V3 = s.kind === 'trv' ? trvPos(s.idx) : s.kind === 'rvalve' ? riserValvePos(s.r) : [0.35, -1.55, -2.6];
+          const y = b[1] + offY(b[1], off), d = s.kind === 'trv' ? 0.9 : 1.9;
+          const ix = s.kind === 'pump' ? 1 : b[0] > 0 ? -1 : 1, iz = s.kind === 'pump' ? 1 : b[2] > 0 ? -1 : 1;
+          go([b[0] + ix * d * 0.6, y + d * 0.55, b[2] + iz * d], [b[0], y, b[2]]);
         } else if (s.kind === 'seg') {
           const g = MODEL.segs[s.idx], i = Math.max(1, Math.floor(g.pts.length / 2)), a = g.pts[i - 1], b = g.pts[i];
           const m: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
@@ -85,10 +100,17 @@ export function CameraRig() {
       }
     }
   };
+  useEffect(() => {
+    cameraApi.get = () => {
+      const c = ref.current, p = new THREE.Vector3(), t = new THREE.Vector3();
+      c?.getPosition(p); c?.getTarget(t);
+      return { p: p.toArray() as V3, t: t.toArray() as V3 };
+    };
+  }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(run, [cam]);
   // promjena panela ili razmaka spratova → ponovo uklopi isti kadar
-  useEffect(() => { const t = setTimeout(run, 80); return () => clearTimeout(t); /* eslint-disable-next-line */ }, [left, right, dock, gaps]);
+  useEffect(() => { const t = setTimeout(() => { if (cam.kind === 'back' || cam.kind === 'pose') return; refit.current = true; run(); refit.current = false; }, 80); return () => clearTimeout(t); /* eslint-disable-next-line */ }, [drawer, timeline, uiHidden, gaps]);
 
   return <CameraControls ref={ref} makeDefault minDistance={0.5} maxDistance={190} maxPolarAngle={Math.PI * 0.56} smoothTime={0.6} draggingSmoothTime={0.12} dollyToCursor />;
 }

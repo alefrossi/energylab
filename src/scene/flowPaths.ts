@@ -13,6 +13,7 @@ export function activeSegs(sel: Selection, step: number | null): Set<number> | n
   if (step !== null) return new Set(MODEL.segs.filter(JOURNEY[step].seg).map((g) => g.idx));
   const rads = sel?.kind === 'apt' ? MODEL.aptById[sel.id].radiators
     : sel?.kind === 'room' ? MODEL.aptById[sel.apt].radiators.filter((i) => MODEL.radiators[i].room === sel.room)
-    : sel?.kind === 'rad' ? [sel.idx] : null;
+    : sel?.kind === 'rad' || sel?.kind === 'trv' ? [sel.idx]
+    : sel?.kind === 'rvalve' ? MODEL.apartments.filter((a) => a.slot === sel.r).flatMap((a) => a.radiators) : null;
   return rads ? new Set(rads.flatMap((i) => PATHS[i])) : null;
 }

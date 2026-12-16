@@ -4,7 +4,7 @@ import { useSim } from '../../store/useSim';
 import { curveSupply, expectedReturn } from '../../engine/physics';
 import { Section, Seg, Slider, Toggle, n0, n1, SrcTag } from '../kit';
 
-const AX = { fontSize: 10, fill: '#565B64' };
+const AX = { fontSize: 10, fill: '#838A8E' };
 
 export function CurvePanel() {
   const inputs = useSim((s) => s.inputs);
@@ -32,7 +32,7 @@ export function CurvePanel() {
     <div>
       <Section n="01" title="Način regulacije">
         <Seg value={inputs.mode} onChange={(v) => setInputs({ mode: v })} options={[{ v: 'kompenzacija', label: 'Vremenska kompenzacija' }, { v: 'konstantno', label: 'Konstantni polaz' }]} />
-        <div className="text-[10.5px] text-ink-3 mt-2 leading-snug">
+        <div className="text-s1 text-ink-3 mt-2 leading-snug">
           {inputs.mode === 'kompenzacija'
             ? 'Regulator mjeri vanjsku temperaturu i iz krive grijanja određuje temperaturu polaza.'
             : 'Polaz se drži na istoj temperaturi bez obzira na vanjske uslove.'}
@@ -47,19 +47,19 @@ export function CurvePanel() {
               <XAxis dataKey="te" type="number" domain={[-20, 20]} ticks={[-20, -10, 0, 10, 20]} tick={AX} stroke="rgba(255,255,255,0.1)" tickLine={false} />
               <YAxis domain={[20, 100]} ticks={[30, 50, 70, 90]} tick={AX} stroke="rgba(255,255,255,0.1)" tickLine={false} width={30} />
               <Tooltip
-                contentStyle={{ background: '#0A0B0D', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 2, fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                contentStyle={{ background: '#16191B', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 2, fontSize: 11, fontFamily: 'Barlow Semi Condensed' }}
                 labelFormatter={(v) => `T_e = ${v} °C`}
                 formatter={(v: number, k: string) => [`${n1(v)} °C`, k === 'sup' ? 'polaz' : k === 'ret' ? 'povrat (očekivani)' : 'konstantno']}
               />
-              {inputs.mode === 'konstantno' && <Line dataKey="k" stroke="#8C919A" strokeDasharray="4 3" dot={false} strokeWidth={1} isAnimationActive={false} />}
-              <Line dataKey="ret" stroke="#2E9BFF" strokeOpacity={0.7} strokeDasharray="3 3" dot={false} strokeWidth={1.2} isAnimationActive={false} />
-              <Line dataKey="sup" stroke="#FF5B2E" dot={false} strokeWidth={2} isAnimationActive={false} strokeOpacity={inputs.mode === 'kompenzacija' ? 1 : 0.35} />
-              <ReferenceLine x={Math.round(cur.te * 2) / 2} stroke="rgba(242,169,59,0.35)" />
-              <ReferenceDot x={Math.max(-20, Math.min(20, cur.teSensor))} y={cur.tTarget} r={4.5} fill="#F2A93B" stroke="#0A0B0D" strokeWidth={2} />
+              {inputs.mode === 'konstantno' && <Line dataKey="k" stroke="#A3A9AC" strokeDasharray="4 3" dot={false} strokeWidth={1} isAnimationActive={false} />}
+              <Line dataKey="ret" stroke="#4AA8FF" strokeOpacity={0.7} strokeDasharray="3 3" dot={false} strokeWidth={1.2} isAnimationActive={false} />
+              <Line dataKey="sup" stroke="#FF6A3D" dot={false} strokeWidth={2} isAnimationActive={false} strokeOpacity={inputs.mode === 'kompenzacija' ? 1 : 0.35} />
+              <ReferenceLine x={Math.round(cur.te * 2) / 2} stroke="rgba(233,162,59,0.35)" />
+              <ReferenceDot x={Math.max(-20, Math.min(20, cur.teSensor))} y={cur.tTarget} r={4.5} fill="#E9A23B" stroke="#16191B" strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <div className="flex gap-3 text-[10.5px] text-ink-3 mb-2 mono">
+        <div className="flex gap-3 text-s1 text-ink-3 mb-2 mono">
           <span><span className="inline-block w-2.5 h-[2px] bg-supply align-middle mr-1" />polaz</span>
           <span><span className="inline-block w-2.5 h-[2px] bg-ret align-middle mr-1" />povrat</span>
           <span><span className="inline-block w-2 h-2 rounded-full bg-amber align-middle mr-1" />radna tačka {n1(cur.tTarget)} °C</span>
@@ -76,7 +76,7 @@ export function CurvePanel() {
         )}
         <Slider label="Željena unutrašnja temperatura" value={inputs.tSet} min={18} max={24} step={0.5} unit="°C" onChange={(v) => setInputs({ tSet: v })} />
         <Toggle label="Noćna redukcija (22–05 h, −10 K)" on={inputs.nightSetback} onChange={(b) => setInputs({ nightSetback: b })} />
-        <div className="mono text-[10.5px] text-ink-3 mt-1.5">T_p = T_zad + pomak + nagib·(T_zad − T_e)</div>
+        <div className="mono text-s1 text-ink-3 mt-1.5">T_p = T_zad + pomak + nagib·(T_zad − T_e)</div>
       </Section>
 
       <Section n="03" title="Vanjski uslovi" right={<SrcTag s="DEMO" />}>
@@ -85,11 +85,11 @@ export function CurvePanel() {
         <Slider label="Sunčevo zračenje (vedrina)" value={inputs.solar} min={0} max={1} step={0.05} onChange={(v) => setInputs({ solar: v })} fmt={(v) => `${Math.round(v * 100)} %`} />
       </Section>
 
-      <Section n="04" title="Poređenje: današnji dan" right={busy ? <span className="mono text-[10px] text-amber el-live">računam…</span> : <SrcTag s="SIM" />}>
+      <Section n="04" title="Poređenje: današnji dan" right={busy ? <span className="mono text-s1 text-amber el-live">računam…</span> : <SrcTag s="SIM" />}>
         {comp && cons ? (
-          <table className="w-full text-xs">
+          <table className="w-full text-s1">
             <thead>
-              <tr className="text-[10px] uppercase tracking-[0.1em] text-ink-3">
+              <tr className="text-s1 text-ink-3">
                 <th className="text-left font-normal pb-1.5" />
                 <th className="text-right font-normal pb-1.5">Konstantno</th>
                 <th className="text-right font-normal pb-1.5">Kompenzacija</th>
@@ -105,16 +105,16 @@ export function CurvePanel() {
                 ['Pothlađ. <19°', String(cons.underheatH), String(comp.underheatH), 'st·h', comp.underheatH <= cons.underheatH],
               ].map(([k, a, b, u, better]) => (
                 <tr key={k as string} className="border-t border-line h-[24px]">
-                  <td className="font-sans text-ink-2">{k} <span className="text-ink-3 text-[10px]">{u}</span></td>
+                  <td className="font-sans text-ink-2">{k} <span className="text-ink-3 text-s1">{u}</span></td>
                   <td className={`text-right ${inputs.mode === 'konstantno' ? 'text-ink' : 'text-ink-2'}`}>{a}</td>
                   <td className={`text-right ${better === true ? 'text-ok' : better === false ? 'text-warn' : 'text-ink'}`}>{b}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        ) : <div className="text-ink-3 text-xs">Računam dnevni profil…</div>}
+        ) : <div className="text-ink-3 text-s1">Računam dnevni profil…</div>}
         {comp && cons && cons.energy > 0 && (
-          <div className="mt-2.5 px-2.5 py-2 border border-ok/25 bg-ok/[0.06] rounded-[2px] text-xs">
+          <div className="mt-2.5 px-2.5 py-2 border border-ok/25 bg-ok/[0.06] text-s1">
             Ušteda kompenzacije: <span className="mono text-ok">{n0(cons.energy - comp.energy)} kWh</span> ({n1(((cons.energy - comp.energy) / cons.energy) * 100)} %) danas
           </div>
         )}

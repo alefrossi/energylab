@@ -1,19 +1,20 @@
 import * as THREE from 'three';
 
 export const C = {
-  bg: '#0A0B0D',
-  amber: '#F2A93B',
+  bg: '#2B2F32',
+  sel: '#FFFFFF',
+  amber: '#E9A23B',
   supply: '#FF5B2E',
   ret: '#2E9BFF',
   ok: '#58B88A',
-  warn: '#F2A93B',
+  warn: '#E9A23B',
   crit: '#FF3D3D',
   render: '#D2CBBE',
   slab: '#B7AFA1',
   roof: '#5E5B56',
   concrete: '#8A8C8E',
-  ghost: '#9DB2C7',
-  edge: '#7E93A8',
+  ghost: '#B4C0C8',
+  edge: '#A9B6BE',
 };
 
 // termalna skala: hladno → toplo

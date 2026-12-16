@@ -28,8 +28,8 @@ function planes(h: H): THREE.BufferGeometry[] {
 export function HighlightLayer() {
   const h = useSim((s) => s.highlight);
   const gs = useMemo(() => planes(h).map((g) => ({ g, e: new THREE.EdgesGeometry(g) })), [h]);
-  const m = useMemo(() => new THREE.MeshBasicMaterial({ color: C.amber, transparent: true, depthWrite: false, toneMapped: false }), []);
-  const l = useMemo(() => new THREE.LineBasicMaterial({ color: C.amber, transparent: true, toneMapped: false }), []);
+  const m = useMemo(() => new THREE.MeshBasicMaterial({ color: C.sel, transparent: true, depthWrite: false, toneMapped: false }), []);
+  const l = useMemo(() => new THREE.LineBasicMaterial({ color: C.sel, transparent: true, toneMapped: false }), []);
   const t = useRef(0);
   useFrame((_, dt) => {
     t.current += dt;
