@@ -1,9 +1,21 @@
 import { useSim } from '../../store/useSim';
+import { BalancePanel } from './BalancePanel';
+import { SubstationPanel } from './SubstationPanel';
 import { MODEL, GEO } from '../../engine/building';
 import { rampCss } from '../../scene/theme';
 import { Section, Toggle, Row, Bar, Seg, Btn, n1, n2 } from '../kit';
 
 export function NetworkPanel() {
+  const tab = useSim((s) => s.netTab), ui = useSim((s) => s.ui);
+  return (
+    <div>
+      <div className="px-4 py-2 border-b border-line"><Seg value={tab} onChange={(v) => ui({ netTab: v })} options={[{ v: 'protoci', label: 'Protoci' }, { v: 'balans', label: 'Balansiranje' }, { v: 'podstanica', label: 'Podstanica' }]} /></div>
+      {tab === 'protoci' ? <Flows /> : tab === 'balans' ? <BalancePanel /> : <SubstationPanel />}
+    </div>
+  );
+}
+
+function Flows() {
   const inputs = useSim((s) => s.inputs);
   const setInputs = useSim((s) => s.setInputs);
   const setFaults = useSim((s) => s.setFaults);
@@ -26,7 +38,7 @@ export function NetworkPanel() {
         <Row k="Diferencijalni pritisak" v={n1(cur.dpPump / 1000)} u="kPa" src="SIM" />
         <Row k="Projektna dobava" v={n1(cur.dpPumpDesign / 1000)} u="kPa" src="PRORAČUN" />
         <Row k="Protok sekundara" v={n2(cur.V)} u="m³/h" src="SIM" />
-        <div className="mt-1.5"><Bar v={cur.dpPump} max={cur.dpPumpDesign * 1.6} mark={cur.dpPumpDesign} color={cur.dpPump < 0.75 * cur.dpPumpDesign ? '#F0524A' : '#E9A23B'} /></div>
+        <div className="mt-1.5"><Bar v={cur.dpPump} max={cur.dpPumpDesign * 1.6} mark={cur.dpPumpDesign} color={cur.dpPump < 0.75 * cur.dpPumpRef ? '#F0524A' : '#E9A23B'} /></div>
       </Section>
 
       <Section n="03" title="Protok po vertikalama">

@@ -128,7 +128,7 @@ export function Btn({ children, onClick, variant = 'ghost', className = '', titl
       ? 'border border-line2 text-ink hover:border-amber/60 hover:text-amber'
       : 'text-ink-2 hover:text-ink hover:bg-white/[0.05]';
   return (
-    <button title={title} disabled={disabled} onClick={onClick} className={`h-[26px] px-2.5  text-s1 inline-flex items-center gap-1.5 transition-colors disabled:opacity-30 ${v} ${className}`}>
+    <button title={title} aria-label={typeof children === 'string' ? undefined : title} disabled={disabled} onClick={onClick} className={`h-[26px] px-2.5  text-s1 inline-flex items-center gap-1.5 transition-colors disabled:opacity-30 ${v} ${className}`}>
       {children}
     </button>
   );

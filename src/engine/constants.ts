@@ -36,4 +36,17 @@ export const ECON = {
   co2PerKWh: 0.27, // kg CO₂/kWh – daljinsko grijanje na prirodni gas (DEMO)
 };
 
+export const PUMP = { eta: 0.4, priceEl: 0.2, co2El: 0.75 }; // ukupna efikasnost, KM/kWh, kg CO₂/kWh (DEMO)
+export const HX = { approach: 5, fouled: 0.45 }; // K na hladnom kraju u projektnoj tački; preostali udio UA kad je zaprljan
+
+/** Balansni ventil stana: istoprocentna karakteristika Kv(n) = Kvs·R^(n/n_max − 1) (DEMO, zamijeniti kataloškom) */
+export const VALVE = { kvs: 2.5, R: 25, nMax: 4, nMin: 0.3, step: 0.1 };
+export const valveKv = (n: number) => VALVE.kvs * Math.pow(VALVE.R, n / VALVE.nMax - 1);
+/** Kv [m³/h pri 1 bar] → otpor K = Δp/ṁ² [Pa·s²/kg²] */
+export const kvToK = (kv: number) => (1e5 * (RHO / 1000) * (3600 / RHO) ** 2) / (kv * kv);
+/** dodatni otpor u odnosu na potpuno otvoren ventil (on je već u otporu grane) */
+export const valveK = (n: number) => Math.max(0, kvToK(valveKv(n)) - kvToK(VALVE.kvs));
+/** položaj za traženi dodatni otpor, bez zaokruživanja */
+export const valvePosFor = (K: number) => VALVE.nMax * (1 - Math.log(1 + K / kvToK(VALVE.kvs)) / (2 * Math.log(VALVE.R)));
+
 export const SURF = { wall: { rsi: 0.13, rse: 0.04 }, roof: { rsi: 0.1, rse: 0.04 }, floor: { rsi: 0.17, rse: 0.17 } };

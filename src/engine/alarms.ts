@@ -36,7 +36,7 @@ export function detectAlarms(s: SimState, inp: SimInputs): Alarm[] {
       id: 'A01', code: 'A01', level: dSup > 8 ? 'crit' : 'warn', title: 'Polaz ispod zadane vrijednosti',
       where: 'Toplotna podstanica', value: `${f1(s.tSup)} °C (cilj ${f1(s.tTarget)} °C)`,
       causes: ['Zaprljan / zakamenjen izmjenjivač toplote', 'Nedovoljna temperatura primara Toplana', 'Regulacioni ventil primara ne otvara do kraja'],
-      confidence: F.hxFouling ? 0.82 : 0.55, target: { kind: 'substation' },
+      confidence: 0.6, target: { kind: 'substation' },
     });
   }
   // A07 osjetnik vanjske temperature
@@ -59,12 +59,12 @@ export function detectAlarms(s: SimState, inp: SimInputs): Alarm[] {
     });
   }
   // A10 pumpa
-  if (s.dpPump < 0.75 * s.dpPumpDesign) {
+  if (s.dpPump < 0.75 * s.dpPumpRef) {
     out.push({
       id: 'A10', code: 'A10', level: 'warn', title: 'Nizak diferencijalni pritisak pumpe',
-      where: 'Cirkulaciona pumpa', value: `${f1(s.dpPump / 1000)} kPa (projekt ${f1(s.dpPumpDesign / 1000)} kPa)`,
+      where: 'Cirkulaciona pumpa', value: `${f1(s.dpPump / 1000)} kPa (karakteristika ${f1(s.dpPumpRef / 1000)} kPa)`,
       causes: ['Istrošeno radno kolo / degradirana pumpa', 'Zaprljan filter (hvatač nečistoće)', 'Pogrešno podešen režim pumpe'],
-      confidence: F.pumpWeak ? 0.75 : 0.45, target: { kind: 'substation' },
+      confidence: 0.6, target: { kind: 'substation' },
     });
   }
   // A09 vertikala bez protoka

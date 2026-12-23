@@ -1,7 +1,7 @@
 // Stacionarna simulacija zgrade za zadati sat dana + dnevni profil.
 // Model: hidraulička mreža (paralelne grane na 4 vertikale) + toplotni bilans svakog stana.
-import { CP, DESIGN, GAINS, RHO } from './constants';
-import { MODEL, BuildingModel, Apartment, aptH, UValues, HParts, GEO } from './building';
+import { CP, DESIGN, GAINS, HX, PUMP, RHO, valveK } from './constants';
+import { MODEL, BuildingModel, Apartment, aptH, lmtd, UValues, HParts, GEO } from './building';
 import { Assembly, ElementKey, calcAssembly } from './envelope';
 import { WindowSpec, calcUw } from './windows';
 import { CurveParams, curveSupply, expectedReturn, kOf, pipeLoss, primarySupply, radiatorOutput } from './physics';
@@ -30,6 +30,9 @@ export interface SimInputs {
   nightSetback: boolean;
   trv: boolean;
   balanced: boolean;
+  /** položaji balansnih ventila po stanu [okreti]; null = idealno podešeno na projektni protok */
+  valvePos: number[] | null;
+  pumpSpeed: number; // relativna brzina pumpe 0.4..1
   envelope: Record<ElementKey, Assembly>;
   win: WindowSpec;
   faults: Faults;
@@ -56,6 +59,9 @@ export interface SimState {
   Pexpected: number; // W potreba zgrade pri T_zad
   dpPump: number; // Pa
   dpPumpDesign: number;
+  dpPumpRef: number; // ispravna pumpa pri istom protoku i brzini
+  pumpEl: number; // W električna snaga pumpe
+  hx: { UA: number; UAref: number; lmtd: number; eps: number }; // izmjenjivač
   tPrim: number;
   tPrimRet: number;
   mPrim: number;
@@ -82,6 +88,20 @@ interface Hyd {
 }
 
 const aptIdx = (r: number, f: number) => f * 4 + r;
+
+/** Gubitak pritiska [Pa] od pumpe do čvora svakog stana za zadate protoke grana */
+export function nodeLoss(h: Pick<Hyd, 'Km' | 'Kc' | 'Kh' | 'Krs'>, m: number[]): number[] {
+  const from = (r: number, f: number) => { let s = 0; for (let k = f; k < GEO.NF; k++) s += m[aptIdx(r, k)]; return s; };
+  const M = m.reduce((s, v) => s + v, 0);
+  const out: number[] = new Array(m.length).fill(0);
+  for (let r = 0; r < 4; r++) {
+    const side = r < 2 ? 0 : 1;
+    const Fs = from(side * 2, 0) + from(side * 2 + 1, 0);
+    let loss = h.Km * M * M + h.Kc[side] * Fs * Fs + h.Kh[r] * from(r, 0) ** 2;
+    for (let f = 0; f < GEO.NF; f++) { loss += h.Krs[r][f] * from(r, f) ** 2; out[aptIdx(r, f)] = loss; }
+  }
+  return out;
+}
 
 function buildHyd(model: BuildingModel): Hyd {
   const { apartments, radiators, segs } = model;
@@ -112,19 +132,8 @@ function buildHyd(model: BuildingModel): Hyd {
   });
   const Km = kOf(Mdes, 0.0531, 2 * 4.2, 6, 10000); // + 10 kPa izmjenjivač
   // projektni pritisci
-  let need = 0;
-  const pNode: number[] = new Array(20).fill(0);
-  for (let r = 0; r < 4; r++) {
-    const side = r < 2 ? 0 : 1;
-    const Fs = flowFrom(side * 2, 0) + flowFrom(side * 2 + 1, 0);
-    let loss = Km * Mdes * Mdes + Kc[side] * Fs * Fs + Kh[r] * flowFrom(r, 0) ** 2;
-    for (let f = 0; f < GEO.NF; f++) {
-      loss += Krs[r][f] * flowFrom(r, f) ** 2;
-      const i = aptIdx(r, f);
-      pNode[i] = loss; // gubitak do čvora
-      need = Math.max(need, loss + Kb0[i] * mDesApt[i] ** 2);
-    }
-  }
+  const pNode = nodeLoss({ Km, Kc, Kh, Krs }, mDesApt);
+  const need = Math.max(...pNode.map((p, i) => p + Kb0[i] * mDesApt[i] ** 2));
   const Hdes = need * 1.08;
   const Kbv = apartments.map((_, i) => Math.max(0, (Hdes - pNode[i]) / mDesApt[i] ** 2 - Kb0[i]));
   return { Kb0, Kbv, Krs, Kh, Kc, Km, mDesApt, Mdes, Hdes, dp0: Hdes / 0.7 };
@@ -133,16 +142,28 @@ function buildHyd(model: BuildingModel): Hyd {
 const HYD = buildHyd(MODEL);
 export const HYDRAULICS = HYD;
 
-const pumpCurve = (M: number, weak: boolean) => HYD.dp0 * (weak ? 0.5 : 1) * Math.max(0, 1 - 0.3 * (M / HYD.Mdes) ** 2);
+/** Karakteristika pumpe; brzina po zakonima sličnosti: H(M, s) = H0·(s² − 0,3·(M/M_proj)²) */
+export const pumpCurve = (M: number, weak: boolean, speed = 1) => HYD.dp0 * (weak ? 0.5 : 1) * Math.max(0, speed * speed - 0.3 * (M / HYD.Mdes) ** 2);
 
-function solveHydraulics(Kb: number[], weak: boolean, closedRiser: number | null) {
+/** Izmjenjivač: UA u projektnoj tački (primar 112,9/75 °C, sekundar 70/90 °C); s protokom pada kao M^0,7 */
+const UA0 = (HYD.Mdes * CP * (DESIGN.tSup - DESIGN.tRet)) / lmtd(primarySupply(DESIGN.tOut) - DESIGN.tSup, HX.approach, 0);
+/** Srednja logaritamska razlika protivstrujnog izmjenjivača */
+export const hxLmtd = (pIn: number, pOut: number, sIn: number, sOut: number) => {
+  const a = Math.max(0.1, pIn - sOut), b = Math.max(0.1, pOut - sIn);
+  return Math.abs(a - b) < 1e-3 ? a : (a - b) / Math.log(a / b);
+};
+
+function solveHydraulics(Kb: number[], weak: boolean, closedRiser: number | null, speed: number) {
   const m = HYD.mDesApt.slice();
   const p = new Array(20).fill(0);
   if (closedRiser !== null) for (let f = 0; f < GEO.NF; f++) m[aptIdx(closedRiser, f)] = 0;
   let dpPump = 0;
-  for (let it = 0; it < 90; it++) {
+  // korak se smanjuje kad greška prestane opadati: van projektne tačke fiksni korak osciluje
+  let rel = 0.3, prev = Infinity;
+  for (let it = 0; it < 400; it++) {
+    let err = 0;
     const M = m.reduce((s, v) => s + v, 0);
-    dpPump = pumpCurve(M, weak);
+    dpPump = pumpCurve(M, weak, speed);
     const pA = dpPump - HYD.Km * M * M;
     for (let side = 0; side < 2; side++) {
       let Fs = 0;
@@ -160,10 +181,14 @@ function solveHydraulics(Kb: number[], weak: boolean, closedRiser: number | null
           p[i] = pr;
           above -= m[i];
           const mn = Math.sqrt(Math.max(pr, 0) / Kb[i]);
-          m[i] += 0.3 * (mn - m[i]);
+          err = Math.max(err, Math.abs(mn - m[i]) / HYD.mDesApt[i]);
+          m[i] += rel * (mn - m[i]);
         }
       }
     }
+    if (err < 1e-5) break;
+    if (err > 0.97 * prev && rel > 0.02) rel *= 0.8;
+    prev = err;
   }
   return { m, p, dpPump };
 }
@@ -211,7 +236,7 @@ export function targetSupply(inp: SimInputs, teSensor: number, hour: number) {
 }
 
 // ---------------- Glavna simulacija ----------------
-export function simulateHour(inp: SimInputs, hour: number, model: BuildingModel = MODEL): SimState {
+export function simulateHour(inp: SimInputs, hour: number, model: BuildingModel = MODEL, gainsOf?: (a: Apartment) => number): SimState {
   const { apartments, radiators, segs } = model;
   const F = inp.faults;
   const te = outdoorTemp(inp, hour);
@@ -223,7 +248,7 @@ export function simulateHour(inp: SimInputs, hour: number, model: BuildingModel 
   const U = uValues(inp);
 
   const hs = apartments.map((a) => aptH(a, U));
-  const gains = apartments.map((a) => aptGains(a, inp.win.g, inp.solar, hour));
+  const gains = apartments.map((a) => (gainsOf ? gainsOf(a) : aptGains(a, inp.win.g, inp.solar, hour)));
 
   // udjeli protoka radijatora (zračni čep smanjuje udio)
   const shareOf = (a: Apartment) => {
@@ -255,9 +280,9 @@ export function simulateHour(inp: SimInputs, hour: number, model: BuildingModel 
     return { ti, x: opening(ti) };
   };
 
-  const KbBase = apartments.map((_, i) => HYD.Kb0[i] + (inp.balanced ? HYD.Kbv[i] : 0));
+  const KbBase = apartments.map((_, i) => HYD.Kb0[i] + (inp.balanced ? (inp.valvePos ? valveK(inp.valvePos[i]) : HYD.Kbv[i]) : 0));
   let Kb = KbBase.slice();
-  let hyd = solveHydraulics(Kb, F.pumpWeak, F.closedRiser);
+  let hyd = solveHydraulics(Kb, F.pumpWeak, F.closedRiser, inp.pumpSpeed);
   const mUse = new Array(20).fill(0);
   const throttled = new Array(20).fill(false);
   const tis = new Array(20).fill(inp.tSet);
@@ -272,7 +297,7 @@ export function simulateHour(inp: SimInputs, hour: number, model: BuildingModel 
     if (inp.trv && outer === 0) {
       // prigušeni ventili povećavaju otpor grane → ponovno rješenje mreže
       Kb = KbBase.map((k, i) => (throttled[i] && mUse[i] > 1e-6 ? Math.max(k, hyd.p[i] / mUse[i] ** 2) : throttled[i] ? 1e14 : k));
-      const h2 = solveHydraulics(Kb, F.pumpWeak, F.closedRiser);
+      const h2 = solveHydraulics(Kb, F.pumpWeak, F.closedRiser, inp.pumpSpeed);
       // raspoloživi protok pri otvorenom ventilu (za stanove koji nisu prigušeni)
       hyd = { ...h2, m: h2.m.map((m, i) => (throttled[i] ? hyd.m[i] : m)) };
     }
@@ -301,7 +326,13 @@ export function simulateHour(inp: SimInputs, hour: number, model: BuildingModel 
   const M = mUse.reduce((s, v) => s + v, 0);
   const P = apts.reduce((s, a) => s + a.q, 0);
   const tRet = M > 1e-6 ? tSup - P / (M * CP) : tSup;
-  const tPrimRet = Math.min(tPrim - 5, tRet + 5);
+  // povrat primara iz P = UA·ΔT_lm (protivstrujno); zaprljan izmjenjivač ima manji UA, pa topliji povrat
+  const UAref = UA0 * Math.pow(Math.max(M / HYD.Mdes, 0.02), 0.7);
+  const needLm = P / (UAref * (F.hxFouling ? HX.fouled : 1));
+  let lo = tRet + 0.3, hi = Math.max(tRet + 0.4, tPrim - 5);
+  for (let i = 0; i < 24; i++) { const x = 0.5 * (lo + hi); if (hxLmtd(tPrim, x, tRet, tSup) < needLm) lo = x; else hi = x; }
+  const tPrimRet = 0.5 * (lo + hi);
+  const dLm = hxLmtd(tPrim, tPrimRet, tRet, tSup);
   const mPrim = P > 0 ? P / (CP * Math.max(5, tPrim - tPrimRet)) : 0;
 
   const segStates: SegState[] = segs.map((s) => {
@@ -324,7 +355,9 @@ export function simulateHour(inp: SimInputs, hour: number, model: BuildingModel 
     tRetExpected: expectedReturn(tTarget, inp.tSet),
     M, V: (M / RHO) * 3600, P,
     Pexpected: apts.reduce((s, a) => s + a.demand, 0),
-    dpPump: pumpCurve(M, F.pumpWeak), dpPumpDesign: HYD.Hdes,
+    dpPump: pumpCurve(M, F.pumpWeak, inp.pumpSpeed), dpPumpDesign: HYD.Hdes, dpPumpRef: pumpCurve(M, false, inp.pumpSpeed),
+    pumpEl: (pumpCurve(M, false, inp.pumpSpeed) * (M / RHO)) / PUMP.eta,
+    hx: { UA: P / dLm, UAref, lmtd: dLm, eps: (tPrim - tPrimRet) / Math.max(1, tPrim - tRet) },
     tPrim, tPrimRet, mPrim, riserFlow, riserDesign, apts, rads, segs: segStates, U,
   };
 }

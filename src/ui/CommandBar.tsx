@@ -6,6 +6,7 @@ import { economics } from '../engine/annual';
 import { useSim } from '../store/useSim';
 import { openProject, saveProject } from './project';
 import { Warn } from './Inspector';
+import { Icon } from './icons';
 import { n0, n2 } from './kit';
 
 /** padajući meni vezan za traku */
@@ -111,11 +112,11 @@ export function CommandBar() {
       <div className="border-l border-line flex-1 min-w-0"><Path /></div>
       {err && <div role="alert" className="flex items-center gap-2 px-3"><Warn crit />{err}</div>}
       <div className="border-l border-line"><Variants /></div>
-      <button title="Otvori dijagnostiku" onClick={() => { const s = useSim.getState(); if (s.space !== 'dijagnostika' || !s.drawer) setSpace('dijagnostika'); }} className="px-3 flex items-center gap-2 border-l border-line hover:bg-hover whitespace-nowrap">
+      <button title="Dijagnostika" data-hint="Otvori alarme i nalaze." onClick={() => { const s = useSim.getState(); if (s.space !== 'dijagnostika' || !s.drawer) setSpace('dijagnostika'); }} className="px-3 flex items-center gap-2 border-l border-line hover:bg-hover whitespace-nowrap">
         {alarms.length ? <><Warn crit={crit} /><b className="font-semibold">{alarms.length}</b></> : <span className="text-ok">Bez alarma</span>}
         <span className="text-ink-2">{insights.length} nalaza</span>
       </button>
-      <button title="Pretraga i komande" onClick={() => ui({ palette: true })} className="px-3 border-l border-line text-ink-2 hover:text-ink hover:bg-hover whitespace-nowrap">Traži <span className="text-ink-3">Ctrl K</span></button>
+      <button title="Pretraga i komande" aria-label="Pretraga i komande" data-hint="Nađi stan, dio zgrade ili komandu." data-key="Ctrl K" onClick={() => ui({ palette: true })} className="px-3 border-l border-line text-ink-2 hover:text-ink hover:bg-hover whitespace-nowrap"><Icon n="trazi" size={18} /></button>
     </header>
   );
 }

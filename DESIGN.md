@@ -72,7 +72,7 @@ Simulacija je deterministička i brza (< 5 ms), pa se računa pri svakoj promjen
 
 ## 4. Vizuelni sistem v3: živi tehnički crtež
 
-**Načelo:** zgrada je aplikacija. Elementi interfejsa dolaze iz tehničkog crteža: visinske kote, pokazne linije, presjek, tlocrt i sastavnica. Ništa ne lebdi, sve je usidreno uz ivice.
+**Načelo:** zgrada je aplikacija. Elementi interfejsa dolaze iz tehničkog crteža: visinske kote, pokazne linije, presjek, tlocrt i sastavnica. Sve je usidreno uz ivice, osim jedne plutajuće trake komandi dolje u sredini.
 
 ### 4.1 Boje
 | Token | Hex | Upotreba |
@@ -98,7 +98,10 @@ Izbor u 3D je bijela kontura, jer se amber gubi u toplotnoj skali. U presjek-vod
 | Radni prostori, 44 px | `ui/Rail.tsx` | 7 prostora; alati se otvaraju i zatvaraju |
 | Presjek-vodič | `ui/Navigator.tsx` | 20 stanova + tlocrt otvorenog sprata; zamjenjuje stablo |
 | Inspektor | `ui/Inspector.tsx`, `ui/describe.ts` | samo uz izbor: vrijednost, zašto, formula |
-| Prikaz i alati, sastavnica, vrijeme | `ui/Instruments.tsx` | prikaz (šta vidim) odvojen od alata (rez, razdvajanje) |
+| Plutajuća traka | `ui/Dock.tsx` | komande nad modelom, opcije iznad ikone, radnje za označeni dio |
+| Popis komandi | `ui/commands.ts` | jedini izvor za traku, prečice i pretragu; nova komanda se dodaje samo ovdje |
+| Ikone, objašnjenje | `ui/icons.tsx`, `ui/Tip.tsx` | mreža 24, linija 1,4. Objašnjenje čita `title`, `data-hint`, `data-key` s bilo kojeg elementa |
+| Sastavnica s legendom, vrijeme | `ui/Instruments.tsx` | šta gledam, u kojoj skali i odakle su podaci |
 | Pretraga | `ui/Palette.tsx` | svi dijelovi i komande |
 
 ### 4.4 Stanje
@@ -106,7 +109,7 @@ Izbor u 3D je bijela kontura, jer se amber gubi u toplotnoj skali. U presjek-vod
 - **Projekat** je lokalni fajl `.energylab` (JSON): ulazi, sat, varijante, pogledi. Nema naloga ni servera.
 
 ### 4.5 Prečice
-`Ctrl+K` pretraga, `Ctrl+S` čuvanje, `1–7` prostori, `Esc` nivo nazad, `Backspace` prethodni kadar, `Tab` sakrij interfejs, razmak pokreće dan.
+`Ctrl+K` pretraga, `Ctrl+S` čuvanje, `1–7` prostori, `C` voda, `V` prikaz, `R` presjek, `E` razdvoji, `T` energija, `H` pogled, `Esc` nivo nazad, `Backspace` prethodni kadar, `Tab` sakrij interfejs, razmak pokreće dan.
 
 ### 4.6 Faze
 1. Okvir, dizajn sistem, prostor Zgrada (urađeno).
@@ -151,6 +154,17 @@ Termostatski ventil (ako je uključen): smanjuje ṁ dok T_i ne padne na zadatu 
 - **Nebalansirano**: sve grane imaju isti K → niže etaže dobijaju više, gornje manje.
 - **Balansirano**: dodaje se otpor balansnog ventila tako da svaka grana dobije projektni protok.
 - Kvarovi mijenjaju K (zatvoren ventil, zračni čep).
+- Iteracija ima prilagodljivo prigušenje i staje kad je promjena protoka ispod 10⁻⁵ projektnog.
+- Brzina pumpe: H(M, s) = H₀·(s² − 0,3·(M/M_proj)²).
+
+### 6.4a Balansiranje (`engine/balancing.ts`)
+1. Potreban protok radijatora: iz Q i EN 442 slijedi povrat, pa ṁ = Q/(c_p·ΔT). ΔT je ograničen na 35 K.
+2. Višak pritiska grane: Δp_v = H_pumpe − gubici do čvora − gubitak grane. Najnepovoljnija grana ostaje gotovo otvorena, a pumpa se usporava.
+3. Kv = V̇/√(Δp·1000/ρ), pa položaj ventila, zaokružen na 0,1 okreta. Karakteristika ventila je `DEMO`.
+4. Provjera: puna simulacija sa zaokruženim položajima (projektni dan, bez sunca i termostata).
+
+### 6.4b Izmjenjivač
+P = UA·ΔT_lm, UA ~ M^0,7 iz projektne tačke. Zaprljan izmjenjivač ima 45 % UA, pa raste povrat primara.
 
 ### 6.5 Kriva grijanja (vremenska kompenzacija)
 T_polaz = T_zad + pomak + nagib·(T_zad − T_e)^(1/1.3)·k,  ograničeno na [T_min, T_max].
@@ -162,6 +176,17 @@ Režimi: **konstantni polaz** vs **kompenzacija** – poređenje dnevne energije
 - Q_god = (H_T + H_V)·HDD·24/1000 − dobici·sezona  [kWh]
 - Cijena energije, investicija, jednostavni povrat, CO₂ (faktor za daljinsko grijanje, `DEMO`).
 - Napomena o obračunu po m² (Toplane Sarajevo): ušteda energije ne mora direktno smanjiti račun.
+
+### 6.7 Sezonska simulacija (`engine/season.ts`)
+Bin metoda: 8 temperatura s normalnom raspodjelom (srednja vrijednost iz stepen-dana, σ = 6 K, `DEMO`). Za razliku od 6.6 vidi pregrijavanje i regulaciju, pa se iznosi razlikuju od metode stepen-dana.
+
+### 6.8 Optimizator (`engine/optimizer.ts`)
+700 kombinacija omotača × paketi regulacije. Pretraga interpolira sezonsku simulaciju, a prikazani prijedlozi su ponovo izračunati punom simulacijom. Bez kombinovanja ušteda sabiranjem. Cijene su `DEMO`. Pumpa s promjenljivom brzinom nije među mjerama.
+
+### 6.9 Dijagnostika (`engine/diagnostics.ts`)
+Residual = mjerenje − ispravan model, normiran nesigurnošću; prag je 3σ. Svaki uzrok se odsimulira, skalira i poredi s residualima: objašnjeni dio = 1 − ‖z − k·z_h‖²/‖z‖².
+Odstupanje, mogući uzrok i provjeru daje program; **potvrđen kvar upisuje samo čovjek**.
+Ograničenje: „mjerenja“ su iz istog modela uz dodan šum, pa tačnost na stvarnim podacima tek treba ispitati. Temperature stanova i radijatora pretpostavljaju senzore koji još ne postoje.
 
 ## 7. Alarmi (pravila nad "mjerenjima")
 | Kod | Uslov | Nivo |

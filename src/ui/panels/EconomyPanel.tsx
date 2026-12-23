@@ -4,10 +4,21 @@ import { CLASS_COLORS, PART_NAMES, economics } from '../../engine/annual';
 import { ECON } from '../../engine/constants';
 import { HParts } from '../../engine/building';
 import { Section, Row, Slider, Seg, SrcTag, n0, n1 } from '../kit';
+import { OptimizerPanel } from './OptimizerPanel';
 
 const CLASSES = ['A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G'];
 
 export function EconomyPanel() {
+  const [tab, setTab] = useState<'varijanta' | 'optimum'>('varijanta');
+  return (
+    <div>
+      <div className="px-4 py-2 border-b border-line"><Seg value={tab} onChange={setTab} options={[{ v: 'varijanta', label: 'Trenutna varijanta' }, { v: 'optimum', label: 'Šta se isplati' }]} /></div>
+      {tab === 'varijanta' ? <VariantEconomy /> : <OptimizerPanel />}
+    </div>
+  );
+}
+
+function VariantEconomy() {
   const inputs = useSim((s) => s.inputs);
   const base = useSim((s) => s.base);
   const [price, setPrice] = useState(ECON.priceKWh);

@@ -94,17 +94,22 @@ export interface Economics {
   npv20: number;
 }
 
+/** Neto sadašnja vrijednost: 20 godina, diskont 4 %, rast cijene energije 3 %/god */
+export function npv(invest: number, yearly: number, years = 20, escalation = 0.03, discount = 0.04): number {
+  let v = -invest;
+  for (let y = 1; y <= years; y++) v += (yearly * Math.pow(1 + escalation, y - 1)) / Math.pow(1 + discount, y);
+  return v;
+}
+
 export function economics(inp: SimInputs, baseInp: SimInputs, price = ECON.priceKWh, escalation = 0.03): Economics {
   const base = annual(baseInp);
   const cur = annual(inp);
   const savedKWh = base.Q - cur.Q;
   const savedKM = savedKWh * price;
   const invest = investment(inp);
-  let npv = -invest.total;
-  for (let y = 1; y <= 20; y++) npv += (savedKM * Math.pow(1 + escalation, y - 1)) / Math.pow(1.04, y);
   return {
     base, cur, savedKWh, savedPct: base.Q > 0 ? savedKWh / base.Q : 0, savedKM, invest,
     payback: savedKM > 1 ? invest.total / savedKM : null,
-    co2: (savedKWh * ECON.co2PerKWh) / 1000, npv20: npv,
+    co2: (savedKWh * ECON.co2PerKWh) / 1000, npv20: npv(invest.total, savedKM, 20, escalation),
   };
 }

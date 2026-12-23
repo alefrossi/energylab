@@ -5,7 +5,7 @@ import { MODEL } from '../engine/building';
 import { explainSelection } from '../engine/assistant';
 import { SectionDiagram } from './SectionDiagram';
 import { PipeDisc, ProfileChart } from './PipeDisc';
-import { Act, describe } from './describe';
+import { describe } from './describe';
 import { Btn } from './kit';
 
 /** nivoi "zašto" i "formula" ostaju otvoreni dok korisnik bira druge dijelove */
@@ -15,7 +15,7 @@ export function Warn({ crit }: { crit?: boolean }) {
   return <svg width="13" height="12" className="flex-none"><path d="M6.5 .8L12.4 11.2H.6Z" fill={crit ? '#F0524A' : '#E9A23B'} /><path d="M6.5 4v3.6M6.5 8.8v1.2" stroke="#16191B" strokeWidth="1.4" /></svg>;
 }
 function Ico({ title, on, onClick, children }: { title: string; on?: boolean; onClick: () => void; children: ReactNode }) {
-  return <button title={title} aria-pressed={on} onClick={onClick} className={`w-[26px] h-[26px] grid place-items-center ${on ? 'text-amber' : 'text-ink-3 hover:text-ink'}`}>{children}</button>;
+  return <button title={title} aria-label={title} aria-pressed={on} onClick={onClick} className={`w-[26px] h-[26px] grid place-items-center ${on ? 'text-amber' : 'text-ink-3 hover:text-ink'}`}>{children}</button>;
 }
 function Level({ t, k, children }: { t: string; k: 'why' | 'fx'; children: ReactNode }) {
   const [open, set] = useState(openState[k]);
@@ -30,23 +30,17 @@ function Level({ t, k, children }: { t: string; k: 'why' | 'fx'; children: React
 /** Otvara se samo uz izbor ili nalaz; pokaznom linijom je vezan za dio na modelu. */
 export function Inspector() {
   const { sel, cur, inputs, base, pins, inspMin, finding, insights, view } = useSim();
-  const { select, togglePin, ui, openFinding, setFaults, setLab, setSpace, setInputs, setView } = useSim.getState();
+  const { select, togglePin, ui, openFinding, setInputs, setView } = useSim.getState();
   const eff = view.before ? { ...inputs, envelope: base.envelope, win: base.win } : inputs;
   const find = insights.find((x) => x.id === finding);
   const others = pins.filter((p) => JSON.stringify(p) !== JSON.stringify(sel));
-  const run = (a: Act) => {
-    if (a.go.faults) setFaults(a.go.faults);
-    if (a.go.sel) select(a.go.sel);
-    if (a.go.lab) setLab(a.go.lab);
-    if (a.go.space) { const s = useSim.getState(); if (s.space !== a.go.space || !s.drawer) setSpace(a.go.space); }
-  };
   if (!sel && !find && !others.length) return null;
   const d = sel ? describe(sel, cur, eff, base) : null;
   const ex = sel && inspMin === false ? explainSelection(sel, cur, eff) : null;
   const seg = sel?.kind === 'seg' ? cur.segs[sel.idx] : null;
 
   return (
-    <aside className="absolute right-0 top-0 w-[312px] max-h-[calc(100%-118px)] flex flex-col z-10 pointer-events-none">
+    <aside className="absolute right-0 top-0 w-[312px] max-h-[calc(100%-150px)] flex flex-col z-10 pointer-events-none">
       {(d || find) && (
         <div id="inspector" className="bg-panel border-l border-b border-line2 flex flex-col min-h-0 pointer-events-auto">
           <header className="flex items-start pl-4 pr-1 pt-2 flex-none">
@@ -71,7 +65,6 @@ export function Inspector() {
               </tbody></table>
               {sel?.kind === 'envelope' && <div className="px-4 pb-3"><SectionDiagram a={eff.envelope[sel.el]} Ti={inputs.tSet} Te={cur.te} w={280} /></div>}
               {seg && <div className="px-4 pb-3 flex items-center gap-4"><PipeDisc Re={seg.Re} lambda={seg.lambda} size={104} /><ProfileChart Re={seg.Re} lambda={seg.lambda} v={seg.v} w={150} h={118} /></div>}
-              {d.acts.length > 0 && <div className="px-4 pb-3.5 flex flex-wrap gap-1.5">{d.acts.map((a) => <Btn key={a.label} variant={a.primary ? 'amber' : 'line'} onClick={() => run(a)}>{a.label}</Btn>)}</div>}
               <Level t="Zašto" k="why"><p>{d.why}</p><p className="text-s1 text-ink-3 mt-2">{d.source}.</p></Level>
               {ex && <Level t="Formula" k="fx"><dl className="space-y-2">{ex.rows.map((r, i) => <div key={i}><dt className="fx text-ink-2">{r.k}</dt><dd className="fx text-ink">{r.v}</dd></div>)}</dl>{ex.note && <p className="text-s1 text-ink-2 mt-2.5">{ex.note}</p>}</Level>}
             </div>

@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, ReferenceDot, ReferenceLine, Tooltip } from 'recharts';
 import { useSim } from '../../store/useSim';
 import { curveSupply, expectedReturn } from '../../engine/physics';
-import { Section, Seg, Slider, Toggle, n0, n1, SrcTag } from '../kit';
+import { tuneCurve } from '../../engine/season';
+import { Btn, Section, Seg, Slider, Toggle, n0, n1, n2, SrcTag } from '../kit';
 
 const AX = { fontSize: 10, fill: '#838A8E' };
 
@@ -14,6 +15,12 @@ export function CurvePanel() {
   const dayAlt = useSim((s) => s.dayAlt);
   const busy = useSim((s) => s.busy);
   const c = inputs.curve;
+  const [tuned, setTuned] = useState<string | null>(null);
+  const tune = () => {
+    const t = tuneCurve(inputs);
+    setInputs({ curve: { ...c, slope: t.slope } });
+    setTuned(t.ok ? `Nagib ${n2(t.slope)} je najniži pri kojem i najhladniji stan ostaje iznad ${n1(inputs.tSet - 0.5)} °C na −15 °C, bez sunca.` : 'Ni najstrmija kriva ne grije sve stanove. Prvo balansirajte mrežu ili povisite maksimalni polaz.');
+  };
   const setC = (p: Partial<typeof c>) => setInputs({ curve: { ...c, ...p } });
 
   const data = useMemo(() => {
@@ -67,6 +74,7 @@ export function CurvePanel() {
         {inputs.mode === 'kompenzacija' ? (
           <>
             <Slider label="Nagib krive" value={c.slope} min={0.6} max={3.5} step={0.05} onChange={(v) => setC({ slope: v })} fmt={(v) => v.toFixed(2).replace('.', ',')} />
+            <div className="my-1.5"><Btn variant="line" onClick={tune}>Prilagodi nagib ovoj zgradi</Btn>{tuned && <p className="text-s1 text-ink-2 mt-1.5">{tuned}</p>}</div>
             <Slider label="Paralelni pomak" value={c.shift} min={-12} max={12} step={0.5} unit="K" onChange={(v) => setC({ shift: v })} />
             <Slider label="Minimalni polaz" value={c.tMin} min={25} max={55} step={1} unit="°C" onChange={(v) => setC({ tMin: v })} fmt={n0} />
             <Slider label="Maksimalni polaz" value={c.tMax} min={60} max={95} step={1} unit="°C" onChange={(v) => setC({ tMax: v })} fmt={n0} />

@@ -10,6 +10,7 @@ function createWindow() {
     backgroundColor: '#0A0B0D',
     title: 'ENERGYLAB – Digitalni blizanac zgrade',
     autoHideMenuBar: true,
+    icon: path.join(__dirname, 'icon.ico'),
     show: false,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

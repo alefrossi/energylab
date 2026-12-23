@@ -16,6 +16,7 @@ export type ViewMode = 'puni' | 'rendgen' | 'zicani' | 'instalacija' | 'termalna
 export type Space = 'zgrada' | 'mreza' | 'toplota' | 'simulacija' | 'dijagnostika' | 'ekonomija' | 'nadzor';
 /** Varijanta sanacije: mjere na omotaču. Pogonski uslovi su zajednički, pa je poređenje pošteno. */
 export interface Variant { id: string; name: string; envelope: Record<ElementKey, Assembly>; win: WindowSpec }
+export type NetTab = 'protoci' | 'balans' | 'podstanica';
 export interface SavedView { name: string; pose: Pose; view: ViewState }
 export type Pose = { p: [number, number, number]; t: [number, number, number] };
 export type CamKind = 'home' | 'top' | 'south' | 'north' | 'east' | 'west' | 'selection' | 'floor' | 'side' | 'pose' | 'back';
@@ -38,7 +39,10 @@ export interface ViewState {
   pipeColor: PipeColor;
 }
 
-export interface ProjectFile { format: 'energylab'; version: 1; inputs: SimInputs; hour: number; variants: Variant[]; variant: string; savedViews: SavedView[] }
+/** Ishod provjere na terenu. Program sam nikad ne upisuje potvrđen kvar. */
+export type Checks = Record<string, { status: 'potvrdjen' | 'odbacen'; title: string; at: string }>;
+
+export interface ProjectFile { format: 'energylab'; version: 1; inputs: SimInputs; hour: number; variants: Variant[]; variant: string; savedViews: SavedView[]; checks?: Checks }
 
 interface SimStore {
   inputs: SimInputs;
@@ -55,11 +59,14 @@ interface SimStore {
   timeline: boolean; // proširena vremenska traka
   palette: boolean;
   inspMin: boolean;
+  dock: string | null; // otvoren meni plutajuće trake
+  netTab: NetTab;
   pins: Exclude<Selection, null>[];
   finding: string | null;
   variants: Variant[];
   variant: string; // 'base' = postojeće stanje
   savedViews: SavedView[];
+  checks: Checks;
   dirty: boolean;
   cam: CamCmd;
   cur: SimState;
@@ -83,11 +90,13 @@ interface SimStore {
   select: (s: Selection, focus?: boolean) => void;
   setHover: (h: string | null) => void;
   setSpace: (s: Space) => void;
-  ui: (p: Partial<Pick<SimStore, 'drawer' | 'uiHidden' | 'timeline' | 'palette' | 'inspMin' | 'dirty'>>) => void;
+  ui: (p: Partial<Pick<SimStore, 'drawer' | 'uiHidden' | 'timeline' | 'palette' | 'inspMin' | 'dirty' | 'dock' | 'netTab'>>) => void;
   togglePin: (s: Exclude<Selection, null>) => void;
   openFinding: (id: string | null) => void;
   setVariant: (id: string) => void;
   addVariant: () => void;
+  applyPackage: (name: string, p: Partial<SimInputs>) => void;
+  setCheck: (id: string, title: string, status: 'potvrdjen' | 'odbacen' | null) => void;
   editVariant: (id: string, name: string | null) => void;
   saveView: (name: string) => void;
   openView: (v: SavedView) => void;
@@ -160,11 +169,14 @@ export const useSim = create<SimStore>((set, get) => {
     timeline: false,
     palette: false,
     inspMin: false,
+    dock: null,
+    netTab: 'protoci',
     pins: [],
     finding: null,
     variants: [],
     variant: 'base',
     savedViews: [],
+    checks: {},
     dirty: false,
     cam: { kind: 'home', nonce: 0 },
     cur: first.cur,
@@ -223,7 +235,7 @@ export const useSim = create<SimStore>((set, get) => {
         if (s.kind === 'seg' || s.kind === 'substation' || s.kind === 'pump' || s.kind === 'rvalve') view.mode = 'instalacija';
         else if (apt) view.thermal = 'unutra';
       }
-      set({ sel: s, view, hover: null, highlight: null, finding: null, inspMin: false, lab: st.lab === 'pipe' && s?.kind !== 'seg' ? null : st.lab === 'wall' && !(s?.kind === 'envelope' && s.el === 'wall') ? null : st.lab === 'hx' && s?.kind !== 'substation' ? null : st.lab });
+      set({ ...(s?.kind === 'substation' || s?.kind === 'pump' ? { netTab: 'podstanica' as const } : {}), sel: s, view, hover: null, highlight: null, finding: null, inspMin: false, lab: st.lab === 'pipe' && s?.kind !== 'seg' ? null : st.lab === 'wall' && !(s?.kind === 'envelope' && s.el === 'wall') ? null : st.lab === 'hx' && s?.kind !== 'substation' ? null : st.lab });
       if (focus && s) set({ cam: { kind: 'selection', nonce: get().cam.nonce + 1 } });
     },
     setHover: (h) => set({ hover: h }),
@@ -253,6 +265,17 @@ export const useSim = create<SimStore>((set, get) => {
       const st = get(), n = Math.max(0, ...st.variants.map((v) => +(v.id.slice(1)))) + 1;
       set({ variants: [...st.variants, { id: `v${n}`, name: `Varijanta ${n}`, envelope: st.inputs.envelope, win: st.inputs.win }], variant: `v${n}`, dirty: true });
     },
+    // prijedlog optimizatora: omotač ide u novu varijantu, regulacija u zajedničke pogonske uslove
+    applyPackage: (name, p) => {
+      const st = get(), inputs = { ...st.inputs, ...p };
+      const n = Math.max(0, ...st.variants.map((v) => +(v.id.slice(1)))) + 1;
+      apply(inputs, { variants: [...st.variants, { id: `v${n}`, name, envelope: inputs.envelope, win: inputs.win }], variant: `v${n}`, dirty: true, view: { ...st.view, before: false } });
+    },
+    setCheck: (id, title, status) => {
+      const checks = { ...get().checks };
+      if (status) checks[id] = { status, title, at: new Date().toISOString() }; else delete checks[id];
+      set({ checks, dirty: true });
+    },
     editVariant: (id, name) => {
       const st = get();
       if (name !== null) return set({ variants: st.variants.map((v) => (v.id === id ? { ...v, name } : v)), dirty: true });
@@ -264,7 +287,7 @@ export const useSim = create<SimStore>((set, get) => {
     dropView: (name) => set({ savedViews: get().savedViews.filter((v) => v.name !== name), dirty: true }),
     loadProject: (p) => {
       set({ sel: null, lab: null, highlight: null, finding: null, pins: [] });
-      apply(p.inputs, { hour: p.hour, variants: p.variants, variant: p.variant, savedViews: p.savedViews, dirty: false, view: { ...get().view, before: false } });
+      apply(p.inputs, { hour: p.hour, variants: p.variants, variant: p.variant, savedViews: p.savedViews, checks: p.checks ?? {}, dirty: false, view: { ...get().view, before: false } });
     },
     camera: (k) => set({ cam: { kind: k, nonce: get().cam.nonce + 1 } }),
     goFloor: (f) => {

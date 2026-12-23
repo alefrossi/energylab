@@ -28,10 +28,9 @@ export function Rail() {
       {SPACES.map((s, i) => {
         const on = s.id === space;
         return (
-          <button key={s.id} onClick={() => setSpace(s.id)} aria-current={on} aria-expanded={on && drawer} className={`group relative h-[46px] grid place-items-center ${on ? 'text-amber bg-scene' : 'text-ink-2 hover:text-ink'}`}>
+          <button key={s.id} title={s.name} aria-label={s.name} data-hint={s.q} data-key={i + 1} data-side="right" onClick={() => setSpace(s.id)} aria-current={on} aria-expanded={on && drawer} className={`group relative h-[46px] grid place-items-center ${on ? 'text-amber bg-scene' : 'text-ink-2 hover:text-ink'}`}>
             <svg width="20" height="24" viewBox="0 0 20 24" fill="none" stroke="currentColor" strokeWidth="1.3">{s.g}</svg>
             {s.id === 'dijagnostika' && alarms.length > 0 && <svg width="9" height="8" className="absolute right-[7px] top-[8px]"><path d="M4.5 0L9 8H0Z" fill={alarms.some((a) => a.level === 'crit') ? '#F0524A' : '#E9A23B'} /></svg>}
-            <span className="absolute left-full top-0 h-full hidden group-hover:flex group-focus-visible:flex items-center gap-3 px-3 bg-panel border border-line2 text-ink whitespace-nowrap pointer-events-none"><b className="font-semibold">{s.name}</b><span className="text-ink-2">{s.q}</span><span className="text-ink-3">{i + 1}</span></span>
           </button>
         );
       })}
@@ -49,7 +48,7 @@ export function Drawer() {
     <section aria-label={m.name} className="w-[328px] flex-none bg-panel border-r border-line2 flex flex-col min-h-0 z-10">
       <header className="pl-4 pr-2 pt-2 pb-2.5 flex items-start border-b border-line2">
         <div className="flex-1"><h2 className="text-s3 font-semibold">{m.name}</h2><p className="text-ink-2 leading-tight">{m.q}</p></div>
-        <button title="Zatvori alate" onClick={() => ui({ drawer: false })} className="w-[26px] h-[26px] grid place-items-center text-ink-3 hover:text-ink"><X size={14} /></button>
+        <button title="Zatvori alate" aria-label="Zatvori alate" onClick={() => ui({ drawer: false })} className="w-[26px] h-[26px] grid place-items-center text-ink-3 hover:text-ink"><X size={14} /></button>
       </header>
       {space === 'toplota' && <div className="px-4 py-2 border-b border-line"><Seg value={sel?.kind === 'windows' ? 'p' : 'o'} onChange={(v) => select(v === 'p' ? { kind: 'windows' } : { kind: 'envelope', el: 'wall' })} options={[{ v: 'o', label: 'Zid, krov, pod' }, { v: 'p', label: 'Prozori' }]} /></div>}
       <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0">

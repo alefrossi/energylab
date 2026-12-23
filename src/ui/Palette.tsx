@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MODEL, ROOM_NAMES } from '../engine/building';
 import { Selection } from '../engine/assistant';
-import { NO_GAPS, useSim } from '../store/useSim';
-import { LENSES } from './Instruments';
+import { useSim } from '../store/useSim';
+import { commandGroups } from './commands';
+import { Icon, IconName } from './icons';
 import { SPACES } from './Rail';
 import { openProject, saveProject } from './project';
 
-interface Cmd { t: string; g: string; go: () => void; k?: string }
+interface Cmd { t: string; g: string; go: () => void; k?: string; key?: string; icon?: IconName }
 const norm = (s: string) => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 function build(): Cmd[] {
@@ -15,15 +16,14 @@ function build(): Cmd[] {
   const f = S().inputs.faults;
   return [
     ...SPACES.map((s) => ({ t: s.name, g: 'Prostor', k: s.q, go: () => { const x = S(); if (x.space !== s.id || !x.drawer) x.setSpace(s.id); } })),
-    ...LENSES.map((l) => ({ t: `Prikaz: ${l.name.toLowerCase()}`, g: 'Prikaz', k: l.hint, go: () => S().setView({ mode: l.v }) })),
-    ...([['vanjska površina', 'povrsina'], ['gubici', 'gubici'], ['prostorije', 'unutra'], ['izolacija', 'izolacija']] as const).map(([l, v]) => ({ t: `Toplota: ${l}`, g: 'Prikaz', k: 'termalna', go: () => S().setView({ mode: 'termalna', thermal: v }) })),
-    { t: 'Rez kroz zgradu', g: 'Alat', k: 'presjek', go: () => S().setView({ section: { ...S().view.section, on: !S().view.section.on } }) },
-    { t: 'Razdvoji ili sastavi spratove', g: 'Alat', k: 'exploded', go: () => S().setView({ gaps: S().view.gaps.some((g) => g) ? NO_GAPS : NO_GAPS.map(() => 2.6), floor: null }) },
-    { t: 'Put toplote', g: 'Alat', k: 'putovanje', go: () => S().setJourney(0) },
+    // iste komande, ikone i prečice kao u plutajućoj traci
+    ...commandGroups(S()).flatMap((g): Cmd[] => [
+      ...(g.tool ? [{ t: g.name, g: 'Alat', k: `${g.hint} ${g.words ?? ''}`, key: g.key, icon: g.icon, go: g.run }] : []),
+      ...g.items.filter((c) => !c.disabled).map((c) => ({ t: c.name, g: g.name, k: `${c.hint} ${c.words ?? ''}`, key: c.key, icon: c.icon, go: c.run })),
+    ]),
     { t: 'Laboratorija zida', g: 'Alat', k: 'slojevi izolacija', go: () => { S().select({ kind: 'envelope', el: 'wall' }); S().setLab('wall'); } },
     { t: 'Izmjenjivač toplote', g: 'Alat', k: 'podstanica', go: () => { S().select({ kind: 'substation' }); S().setLab('hx'); } },
     { t: 'Sakrij ili prikaži interfejs', g: 'Pogled', k: 'tab cijeli ekran', go: () => S().ui({ uiHidden: !S().uiHidden }) },
-    ...([['Uklopi zgradu', 'home'], ['Pogled s juga', 'south'], ['Pogled sa sjevera', 'north'], ['Pogled s istoka', 'east'], ['Pogled sa zapada', 'west'], ['Pogled odozgo', 'top'], ['Prethodni kadar', 'back']] as const).map(([t, k]) => ({ t, g: 'Pogled', go: () => S().camera(k) })),
     ...S().savedViews.map((v) => ({ t: v.name, g: 'Sačuvan pogled', go: () => S().openView(v) })),
     { t: 'Sačuvaj projekat', g: 'Projekat', go: saveProject }, { t: 'Otvori projekat', g: 'Projekat', go: () => openProject((m) => window.alert(m)) },
     { t: 'Varijanta: postojeće stanje', g: 'Varijanta', go: () => S().setVariant('base') }, ...S().variants.map((v) => ({ t: `Varijanta: ${v.name}`, g: 'Varijanta', go: () => S().setVariant(v.id) })),
@@ -60,7 +60,7 @@ export function Palette() {
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') close(); if (e.key === 'ArrowDown') { e.preventDefault(); setI(Math.min(hits.length - 1, i + 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setI(Math.max(0, i - 1)); } if (e.key === 'Enter') run(hits[i]?.c); }}
           className="w-full h-[42px] px-4 bg-transparent text-s3 outline-none placeholder:text-ink-3 border-b border-line2" />
         <ul ref={list} role="listbox" className="max-h-[384px] overflow-y-auto">
-          {hits.map(({ c }, n) => <li key={c.t + n} role="option" aria-selected={n === i} onPointerMove={() => i !== n && setI(n)} onClick={() => run(c)} className={`h-[32px] px-4 flex items-center cursor-pointer ${n === i ? 'bg-hover' : ''}`}><span className="flex-1">{c.t}</span><span className="text-ink-3">{c.g}</span></li>)}
+          {hits.map(({ c }, n) => <li key={c.t + n} role="option" aria-selected={n === i} onPointerMove={() => i !== n && setI(n)} onClick={() => run(c)} className={`h-[32px] px-4 flex items-center cursor-pointer ${n === i ? 'bg-hover' : ''}`}><span className="w-[28px] text-ink-2">{c.icon && <Icon n={c.icon} size={18} />}</span><span className="flex-1">{c.t}</span><span className="text-ink-3">{c.g}</span>{c.key && <span className="ml-3 text-ink-2">{c.key}</span>}</li>)}
           {!hits.length && <li className="px-4 py-3 text-ink-2">Nema rezultata. Probaj naziv dijela, prostora ili prikaza.</li>}
         </ul>
       </div>

@@ -3,8 +3,8 @@ import { ShieldCheck, Crosshair } from 'lucide-react';
 import { useSim } from '../../store/useSim';
 import { Warn } from '../Inspector';
 import { Alarm } from '../../engine/alarms';
-import { MODEL } from '../../engine/building';
 import { Section, Seg, Btn } from '../kit';
+import { DiagnosisPanel, showTarget } from './DiagnosisPanel';
 
 const COL = { crit: '#F0524A', warn: '#E9A23B', info: '#79B4F0' };
 const LBL = { crit: 'Kritično', warn: 'Upozorenje', info: 'Obavijest' };
@@ -18,6 +18,7 @@ export function AlarmPanel() {
   const w = alarms.filter((a) => a.level === 'warn').length;
   return (
     <div>
+      <DiagnosisPanel />
       <Section title="Nalazi na zgradi">
         <ol>{insights.map((it, i) => <li key={it.id} className="border-t border-line first:border-t-0"><button onClick={() => openFinding(it.id)} className="w-full py-1.5 flex items-baseline gap-2.5 text-left hover:underline underline-offset-4"><span className="w-[14px] text-ink-3">{i + 1}</span><span className="flex-1">{it.title}</span></button></li>)}</ol>
       </Section>
@@ -51,16 +52,7 @@ export function AlarmPanel() {
 
 function AlarmCard({ a }: { a: Alarm }) {
   const [open, setOpen] = useState(a.level === 'crit');
-  const select = useSim((s) => s.select);
-  const setView = useSim((s) => s.setView);
-  const go = () => {
-    const t = a.target;
-    if (!t) return;
-    if (t.kind === 'apt') select({ kind: 'apt', id: t.id });
-    else if (t.kind === 'rad') select({ kind: 'rad', idx: t.idx });
-    else if (t.kind === 'substation') { setView({ floor: null }); select({ kind: 'substation' }); }
-    else if (t.kind === 'riser') select({ kind: 'seg', idx: MODEL.segs.findIndex((s) => s.role === 'vertikala' && s.riser === 'ABCD'[t.r] && s.kind === 'supply') });
-  };
+  const go = () => showTarget(a.target);
   return (
     <div className="border border-line  relative overflow-hidden">
       <button className="w-full text-left pl-3 pr-2.5 pt-2 pb-1.5" onClick={() => setOpen(!open)}>

@@ -14,6 +14,8 @@ export function defaultInputs(): SimInputs {
     nightSetback: false,
     trv: true,
     balanced: true,
+    valvePos: null,
+    pumpSpeed: 1,
     envelope: defaultAssemblies(),
     win: { ...ORIGINAL_WINDOW },
     faults: { ...NO_FAULTS },
