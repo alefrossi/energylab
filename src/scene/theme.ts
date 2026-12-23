@@ -9,12 +9,12 @@ export const C = {
   ok: '#58B88A',
   warn: '#E9A23B',
   crit: '#FF3D3D',
-  render: '#D2CBBE',
+  render: '#D9D2C4',
   slab: '#B7AFA1',
-  roof: '#5E5B56',
+  roof: '#6A6A68',
   concrete: '#8A8C8E',
-  ghost: '#B4C0C8',
-  edge: '#A9B6BE',
+  ghost: '#B4C6D2',
+  edge: '#A9BCC8',
 };
 
 // termalna skala: hladno → toplo

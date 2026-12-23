@@ -94,7 +94,7 @@ export function Slider({
 export function Toggle({ label, on, onChange, hint }: { label: string; on: boolean; onChange: (b: boolean) => void; hint?: string }) {
   return (
     <button onClick={() => onChange(!on)} className="w-full flex items-center gap-2.5 py-1.5 text-left group">
-      <span className={`relative w-[26px] h-[14px]  border transition-colors ${on ? 'border-amber bg-amber/15' : 'border-white/15 bg-[#131517]'}`}>
+      <span className={`relative w-[26px] h-[14px]  border transition-colors ${on ? 'border-amber bg-amber/15' : 'border-white/15 bg-[#101416]'}`}>
         <span className={`absolute top-[2px] w-[8px] h-[8px]  transition-all ${on ? 'left-[14px] bg-amber' : 'left-[2px] bg-ink-3'}`} />
       </span>
       <span className="flex-1 min-w-0">
@@ -107,7 +107,7 @@ export function Toggle({ label, on, onChange, hint }: { label: string; on: boole
 
 export function Seg<T extends string>({ value, options, onChange, size = 'md' }: { value: T; options: { v: T; label: ReactNode }[]; onChange: (v: T) => void; size?: 'sm' | 'md' }) {
   return (
-    <div className="flex border border-line  bg-[#131517] p-[2px] gap-[2px]">
+    <div className="flex border border-line  bg-[#101416] p-[2px] gap-[2px]">
       {options.map((o) => (
         <button
           key={o.v}

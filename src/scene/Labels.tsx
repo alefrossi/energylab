@@ -8,6 +8,7 @@ import { useSim } from '../store/useSim';
 import { FloorGroup } from './FloorGroup';
 import { anchorOfShow } from './anchor';
 import { skinKind } from './ThermalSkin';
+import { SENSORS } from './Substation';
 
 const n1 = (v: number) => v.toFixed(1).replace('.', ',');
 // klik na oznaku ne smije doći do 3D scene (poništio bi izbor)
@@ -44,7 +45,7 @@ function RightEdge({ y, children }: { y: number; children: ReactNode }) {
 export function Labels() {
   const cur = useSim((s) => s.cur), sel = useSim((s) => s.sel), view = useSim((s) => s.view), tSet = useSim((s) => s.inputs.tSet);
   const goFloor = useSim((s) => s.goFloor), select = useSim((s) => s.select), journey = useSim((s) => s.journey), highlight = useSim((s) => s.highlight);
-  const insights = useSim((s) => s.insights), finding = useSim((s) => s.finding), openFinding = useSim((s) => s.openFinding), hidden = useSim((s) => s.uiHidden);
+  const insights = useSim((s) => s.insights), finding = useSim((s) => s.finding), openFinding = useSim((s) => s.openFinding), hidden = useSim((s) => s.uiHidden), comm = useSim((s) => s.inputs.faults.commLoss);
   if (journey || hidden) return null;
 
   const aptId = sel?.kind === 'apt' ? sel.id : sel?.kind === 'room' ? sel.apt : sel?.kind === 'rad' || sel?.kind === 'trv' ? MODEL.radiators[sel.idx].aptId : null;
@@ -79,6 +80,12 @@ export function Labels() {
       )}
       {building && sides.map((s) => (
         <FloorGroup key={s} f={4}><Html center position={at[s]} zIndexRange={[6, 0]}><div className="dr dr--p !cursor-default"><b>{SIDE_NAMES[s]} fasada</b> <span>{n1(losses.find((x) => x.side === s)!.total / 1000)} kW</span></div></Html></FloorGroup>
+      ))}
+      {/* mjerna mjesta podstanice: vrijednosti su iz simulacije, pa ih prekid veze sakriva kao i na mjeraču */}
+      {(sel?.kind === 'substation' || sel?.kind === 'pump') && SENSORS.slice(0, 4).map((s) => (
+        <Html key={s.id} position={[s.at[0] + s.dir[0] * 0.14, s.at[1] + s.dir[1] * 0.18, s.at[2]]} zIndexRange={[9, 9]}>
+          <div className={`tagm ${s.dir[0] < 0 || s.id === 'T2' ? 'tagm--l' : ''}`} title={`${s.name}, simulacija`}><b>{s.id}</b>{comm ? '– –' : n1({ T1: cur.tPrim, T2: cur.tPrimRet, T3: cur.tSup, T4: cur.tRet }[s.id]!)}<i>°C</i></div>
+        </Html>
       ))}
       {/* nalazi asistenta: broj na dijelu zgrade o kojem se radi */}
       {building && !sel && insights.map((it, i) => {

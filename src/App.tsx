@@ -11,6 +11,8 @@ import { JourneyBar, Timeline, TitleBlock } from './ui/Instruments';
 import { LabOverlay } from './ui/LabOverlay';
 import { Palette } from './ui/Palette';
 import { saveProject } from './ui/project';
+import { Compass } from './ui/Compass';
+import { useCompact } from './ui/useCompact';
 import { useSim } from './store/useSim';
 
 function useKeys() {
@@ -41,18 +43,19 @@ function useKeys() {
 
 export default function App() {
   useKeys();
+  const compact = useCompact();
   const hidden = useSim((s) => s.uiHidden), hover = useSim((s) => s.hover), journey = useSim((s) => s.journey), lab = useSim((s) => s.lab);
   return (
     <div className="h-full flex flex-col bg-scene relative">
       {!hidden && <CommandBar />}
       <div className="flex-1 flex min-h-0">
-        {!hidden && <Rail />}
-        {!hidden && <Drawer />}
+        {!hidden && !compact && <Rail />}
+        {!hidden && !compact && <Drawer />}
         <main className="flex-1 relative min-w-0 overflow-hidden">
           <Viewport />
           {!hidden && <>
             <svg className="absolute inset-0 w-full h-full pointer-events-none z-[8]" style={{ opacity: 0 }}><path id="leader-path" fill="none" stroke="#E6E8E8" strokeWidth={1.2} /><circle id="leader-dot" r={3} fill="#E6E8E8" /></svg>
-            {!journey && <><Navigator /><Inspector /><TitleBlock /><Dock /></>}
+            {!journey && <><Navigator /><Inspector /><TitleBlock /><Compass /><Dock />{compact && <Drawer />}</>}
             <JourneyBar />
             {hover && !journey && !lab && <div className="absolute left-1/2 -translate-x-1/2 top-2 z-10 px-2.5 py-0.5 bg-panel border border-line2 whitespace-nowrap pointer-events-none">{hover}</div>}
             <LabOverlay />
@@ -61,6 +64,7 @@ export default function App() {
         </main>
       </div>
       {!hidden && <Timeline />}
+      {!hidden && compact && <Rail />}
       <Palette />
       <Tip />
     </div>

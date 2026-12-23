@@ -24,11 +24,11 @@ export const SPACES: { id: Space; name: string; q: string; g: ReactNode }[] = [
 export function Rail() {
   const space = useSim((s) => s.space), drawer = useSim((s) => s.drawer), alarms = useSim((s) => s.alarms), setSpace = useSim((s) => s.setSpace);
   return (
-    <nav aria-label="Radni prostori" className="w-[44px] flex-none bg-panel border-r border-line2 flex flex-col z-20">
+    <nav aria-label="Radni prostori" className="w-[48px] flex-none bg-panel border-r border-line2 flex flex-col z-20 max-[900px]:w-full max-[900px]:flex-row max-[900px]:border-r-0 max-[900px]:border-t">
       {SPACES.map((s, i) => {
         const on = s.id === space;
         return (
-          <button key={s.id} title={s.name} aria-label={s.name} data-hint={s.q} data-key={i + 1} data-side="right" onClick={() => setSpace(s.id)} aria-current={on} aria-expanded={on && drawer} className={`group relative h-[46px] grid place-items-center ${on ? 'text-amber bg-scene' : 'text-ink-2 hover:text-ink'}`}>
+          <button key={s.id} title={s.name} aria-label={s.name} data-hint={s.q} data-key={i + 1} data-side="right" onClick={() => setSpace(s.id)} aria-current={on} aria-expanded={on && drawer} className={`group relative h-[48px] max-[900px]:flex-1 grid place-items-center transition-colors ${on ? 'text-amber bg-scene before:absolute before:left-0 before:inset-y-0 before:w-[2px] before:bg-amber max-[900px]:before:inset-x-0 max-[900px]:before:bottom-auto max-[900px]:before:h-[2px] max-[900px]:before:w-auto' : 'text-ink-2 hover:text-ink'}`}>
             <svg width="20" height="24" viewBox="0 0 20 24" fill="none" stroke="currentColor" strokeWidth="1.3">{s.g}</svg>
             {s.id === 'dijagnostika' && alarms.length > 0 && <svg width="9" height="8" className="absolute right-[7px] top-[8px]"><path d="M4.5 0L9 8H0Z" fill={alarms.some((a) => a.level === 'crit') ? '#F0524A' : '#E9A23B'} /></svg>}
           </button>
@@ -45,7 +45,7 @@ export function Drawer() {
   if (!open || space === 'zgrada') return null;
   const m = SPACES.find((s) => s.id === space)!;
   return (
-    <section aria-label={m.name} className="w-[328px] flex-none bg-panel border-r border-line2 flex flex-col min-h-0 z-10">
+    <section aria-label={m.name} className="w-[328px] flex-none bg-panel border-r border-line2 flex flex-col min-h-0 z-10 max-[900px]:absolute max-[900px]:inset-x-0 max-[900px]:bottom-0 max-[900px]:w-full max-[900px]:h-[62%] max-[900px]:border-r-0 max-[900px]:border-t max-[900px]:z-30">
       <header className="pl-4 pr-2 pt-2 pb-2.5 flex items-start border-b border-line2">
         <div className="flex-1"><h2 className="text-s3 font-semibold">{m.name}</h2><p className="text-ink-2 leading-tight">{m.q}</p></div>
         <button title="Zatvori alate" aria-label="Zatvori alate" onClick={() => ui({ drawer: false })} className="w-[26px] h-[26px] grid place-items-center text-ink-3 hover:text-ink"><X size={14} /></button>

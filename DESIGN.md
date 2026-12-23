@@ -77,13 +77,14 @@ Simulacija je deterministička i brza (< 5 ms), pa se računa pri svakoj promjen
 ### 4.1 Boje
 | Token | Hex | Upotreba |
 |---|---|---|
-| `scene` | `#2B2F32` | pozadina modela |
-| `panel` / `hover` | `#1B1E20` / `#2E3336` | trake, alati, inspektor |
-| `line` / `line2` | `#383D41` / `#4B5155` | separatori / ivice panela |
-| `ink` / `ink-2` / `ink-3` | `#E6E8E8` / `#A3A9AC` / `#838A8E` | tekst |
+| `scene` | `#20262A` | pozadina modela |
+| `panel` / `raised` / `hover` | `#171B1E` / `#1E2428` / `#283035` | trake, alati, inspektor |
+| `line` / `line2` | `#30383D` / `#434D53` | separatori / ivice panela |
+| `ink` / `ink-2` / `ink-3` | `#E9ECED` / `#A7B0B5` / `#87929A` | tekst |
 | `amber` | `#E9A23B` | samo aktivna kontrola; kao upozorenje uvijek uz trougao |
 | `crit` | `#F0524A` | samo kritičan alarm |
-| `supply` / `ret` | `#FF6A3D` / `#4AA8FF` | polaz / povrat |
+| `supply` / `ret` | `#FF6A3D` / `#4AA8FF` | polaz / povrat u 3D modelu |
+| linije grafikona | `#EF5A2A` / `#3A8FE0` / `#D5DADC` | tamnija nijansa polaza i povrata; provjereno za daltonizam i kontrast na `panel` |
 
 Izbor u 3D je bijela kontura, jer se amber gubi u toplotnoj skali. U presjek-vodiču boju dobija samo stan koji odstupa.
 
@@ -94,8 +95,8 @@ Izbor u 3D je bijela kontura, jer se amber gubi u toplotnoj skali. U presjek-vod
 ### 4.3 Raspored
 | Dio | Fajl | Pravilo |
 |---|---|---|
-| Komandna traka, 36 px | `ui/CommandBar.tsx` | projekat, putanja, varijanta, alarmi, Ctrl+K |
-| Radni prostori, 44 px | `ui/Rail.tsx` | 7 prostora; alati se otvaraju i zatvaraju |
+| Komandna traka, 40 px | `ui/CommandBar.tsx` | projekat, putanja, varijanta, alarmi, Ctrl+K |
+| Radni prostori, 48 px | `ui/Rail.tsx` | 7 prostora; alati se otvaraju i zatvaraju |
 | Presjek-vodič | `ui/Navigator.tsx` | 20 stanova + tlocrt otvorenog sprata; zamjenjuje stablo |
 | Inspektor | `ui/Inspector.tsx`, `ui/describe.ts` | samo uz izbor: vrijednost, zašto, formula |
 | Plutajuća traka | `ui/Dock.tsx` | komande nad modelom, opcije iznad ikone, radnje za označeni dio |
@@ -103,6 +104,11 @@ Izbor u 3D je bijela kontura, jer se amber gubi u toplotnoj skali. U presjek-vod
 | Ikone, objašnjenje | `ui/icons.tsx`, `ui/Tip.tsx` | mreža 24, linija 1,4. Objašnjenje čita `title`, `data-hint`, `data-key` s bilo kojeg elementa |
 | Sastavnica s legendom, vrijeme | `ui/Instruments.tsx` | šta gledam, u kojoj skali i odakle su podaci |
 | Pretraga | `ui/Palette.tsx` | svi dijelovi i komande |
+| Grafikon | `ui/Chart.tsx` | jedini linijski grafikon: osa s jedinicom, mreža, legenda, očitanje pod kursorom, klik bira sat. Bez zaglađivanja vrijednosti |
+| Šema sistema | `ui/SystemDiagram.tsx` | T1–T5, V1, P1, izmjenjivač, pumpa i 4 vertikale; vrijednosti iz simulacije, klik vodi u model |
+| Kompas | `ui/Compass.tsx` | prati kameru, klik otvara fasadu |
+
+**Telefon i mali tablet (≤ 900 px, `ui/useCompact.ts`):** prostori su donja traka, alati i inspektor su listovi odozdo, varijante su u meniju projekta (≤ 600 px). `CompactFrame` u `scene/CameraRig.tsx` pomjera kadar u dio slike koji nije prekriven.
 
 ### 4.4 Stanje
 - **Varijanta** sadrži samo mjere na omotaču. Postojeće stanje se ne mijenja: prva izmjena otvara novu varijantu. Pogonski uslovi su zajednički, pa je poređenje pošteno.
@@ -124,6 +130,13 @@ Izbor u 3D je bijela kontura, jer se amber gubi u toplotnoj skali. U presjek-vod
 - 4 radijatora po stanu (2 boravak, 1 spavaća, 1 kuhinja) = 80 radijatora.
 - Dvocijevni sistem: podstanica u podrumu → razvod u podrumu → 4 para vertikala (A–D) → etažni razvod uz vanjski zid → radijatori.
 - Zidovi su slojevi: unutrašnji malter, nosivi zid, **izolacija (debljina iz editora, u stvarnoj razmjeri)**, fasadni malter.
+
+### 5.1 Crtanje (v4)
+- `scene/capShader.ts`: presječen materijal dobija punu ispunu i šrafuru (zid, izolacija, beton, tlo). Svaka kutija iz `shellGeometry.ts` nosi svoje granice (`aLo`, `aHi`), pa se ispuna crta samo gdje ravan stvarno prolazi kroz nju.
+- `scene/pipeGeometry.ts`: zaobljena koljena i spojevi. `LINKS` su kratki priključci do izmjenjivača, **samo crtež**: nemaju dužinu ni otpor u proračunu.
+- `scene/flowShader.ts`: pulsevi se kreću stvarnom brzinom vode × faktor prikaza; razmak pulseva prati udaljenost kamere.
+- `scene/Substation.tsx`: rotor pumpe prati brzinu pumpe, ekrani i senzori T1–T5 prikazuju simulaciju; pri prekidu M-Bus veze senzori su sivi, a vrijednosti „– –“.
+- `scene/Site.tsx`: isječak terena. Kvalitet slike se sam spušta kad je crtanje sporo (`Viewport.tsx`).
 
 ## 6. Proračunski modeli
 

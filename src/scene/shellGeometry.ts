@@ -5,8 +5,13 @@ import { GEO, MODEL, Apartment } from '../engine/building';
 type BG = THREE.BufferGeometry;
 type Rect = [number, number, number, number]; // a0 a1 y0 y1
 
-const box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): BG =>
-  new THREE.BoxGeometry(Math.max(sx, 1e-3), Math.max(sy, 1e-3), Math.max(sz, 1e-3)).translate(cx, cy, cz);
+/** kutija; uz svaki vrh nosi i svoje granice (aLo, aHi), da presjek zna da li ravan reza stvarno prolazi kroz nju */
+const box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): BG => {
+  const s = [Math.max(sx, 1e-3), Math.max(sy, 1e-3), Math.max(sz, 1e-3)], c = [cx, cy, cz];
+  const g = new THREE.BoxGeometry(s[0], s[1], s[2]).translate(cx, cy, cz), n = g.attributes.position.count;
+  for (const [k, q] of [['aLo', -0.5], ['aHi', 0.5]] as const) g.setAttribute(k, new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => c[i % 3] + q * s[i % 3]), 3));
+  return g;
+};
 
 /** box zadat granicama */
 const bb = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
@@ -218,4 +223,42 @@ export function buildShell(dIns: number, dRoofIns: number, panes: number): Shell
 export function edgesOf(g: BG | null, angle = 25): BG | null {
   if (!g || !g.attributes.position) return null;
   return new THREE.EdgesGeometry(g, angle);
+}
+
+/** Čist obris zgrade za providne prikaze: ivice ploča, uglovi i otvori, bez spojeva pojedinačnih kutija. */
+export function outlineOf(f: number, d: number): { frame: BG; openings: BG } {
+  const seg: number[] = [], win: number[] = [];
+  const x = HL + d, z = HW + d, y0 = f * FH, y1 = y0 + FH;
+  const line = (to: number[], ...p: number[]) => to.push(...p);
+  const ring = (y: number) => { line(seg, -x, y, -z, x, y, -z, x, y, -z, x, y, z, x, y, z, -x, y, z, -x, y, z, -x, y, -z); };
+  ring(y0);
+  if (f === NF - 1) ring(y1);
+  for (const sx of [-x, x]) for (const sz of [-z, z]) line(seg, sx, y0, sz, sx, y1, sz);
+  for (const o of floorOpenings(f)) {
+    const n = o.s * (o.face === 'z' ? z : x);
+    const P = (a: number, y: number) => (o.face === 'z' ? [a, y, n] : [n, y, a]);
+    const c = [P(o.a0, o.y0), P(o.a1, o.y0), P(o.a1, o.y1), P(o.a0, o.y1)];
+    for (let i = 0; i < 4; i++) line(win, ...c[i], ...c[(i + 1) % 4]);
+  }
+  const g = (a: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+  return { frame: g(seg), openings: g(win) };
+}
+
+/** Isječak terena oko zgrade: tlo oko podruma, trotoar, prilaz i travnjak. Podrum u njemu stoji ukopan. */
+export function buildSite() {
+  const G = GEO.GROUND, B = GEO.BASE - 0.2, X = 20, Z0 = -15, Z1 = 13, D = -3.7;
+  const soil = merge([
+    bb(-X, X, D, G, HW, Z1), bb(-X, X, D, G, Z0, -HW), bb(-X, -HL, D, G, -HW, HW), bb(HL, X, D, G, -HW, HW), bb(-HL, HL, D, B, -HW, HW),
+  ]);
+  const T = 0.03, grass = merge([bb(-X, X, G, G + T, HW, Z1), bb(-X, X, G, G + T, -9.6, -HW), bb(-X, X, G, G + T, Z0, -14.2), bb(-X, -HL, G, G + T, -HW, HW), bb(HL, X, G, G + T, -HW, HW)]);
+  const pave = merge([
+    bb(-13.2, 13.2, G, G + 0.05, HW, 7.0), bb(-13.2, 13.2, G, G + 0.05, -7.2, -HW), bb(-13.2, -HL, G, G + 0.05, -HW, HW), bb(HL, 13.2, G, G + 0.05, -HW, HW),
+    bb(-1.5, 1.5, G, G + 0.05, -9.6, -7.2),
+  ]);
+  const road = bb(-X, X, G, G + 0.03, -14.2, -9.6);
+  const marks = merge(Array.from({ length: 9 }, (_, i) => bb(-15 + i * 2.5 - 0.04, -15 + i * 2.5 + 0.04, G + 0.03, G + 0.034, -14.0, -11.4)));
+  // stepenice i podest ulaza (sjever)
+  const steps = merge([bb(-1.5, 1.5, G, 0, -7.0, -HW), bb(-1.5, 1.5, G, -0.2, -7.3, -7.0), bb(-1.5, 1.5, G, -0.4, -7.6, -7.3)]);
+  const rim = new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * X, G - D, Z1 - Z0).translate(0, (G + D) / 2, (Z0 + Z1) / 2));
+  return { soil, grass, pave, road, marks, steps, rim };
 }

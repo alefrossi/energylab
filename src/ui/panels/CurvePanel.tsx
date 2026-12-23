@@ -1,11 +1,9 @@
 import { useMemo, useState } from 'react';
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, ReferenceDot, ReferenceLine, Tooltip } from 'recharts';
+import { Chart, Legend, Series } from '../Chart';
 import { useSim } from '../../store/useSim';
 import { curveSupply, expectedReturn } from '../../engine/physics';
 import { tuneCurve } from '../../engine/season';
 import { Btn, Section, Seg, Slider, Toggle, n0, n1, n2, SrcTag } from '../kit';
-
-const AX = { fontSize: 10, fill: '#838A8E' };
 
 export function CurvePanel() {
   const inputs = useSim((s) => s.inputs);
@@ -32,6 +30,12 @@ export function CurvePanel() {
     return out;
   }, [c, inputs.tSet, inputs.tConst]);
 
+  const series: Series[] = [
+    { key: 'sup', name: 'polaz po krivoj', color: '#EF5A2A', dim: inputs.mode === 'konstantno' },
+    { key: 'ret', name: 'očekivani povrat', color: '#3A8FE0', dash: true, dim: inputs.mode === 'konstantno' },
+    ...(inputs.mode === 'konstantno' ? [{ key: 'k', name: 'konstantni polaz', color: '#D5DADC' }] : []),
+  ];
+
   const comp = inputs.mode === 'kompenzacija' ? day : dayAlt;
   const cons = inputs.mode === 'konstantno' ? day : dayAlt;
 
@@ -47,30 +51,9 @@ export function CurvePanel() {
       </Section>
 
       <Section n="02" title="Kriva grijanja" right={<SrcTag s="PRORAČUN" />}>
-        <div className="h-[170px] -ml-3">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
-              <XAxis dataKey="te" type="number" domain={[-20, 20]} ticks={[-20, -10, 0, 10, 20]} tick={AX} stroke="rgba(255,255,255,0.1)" tickLine={false} />
-              <YAxis domain={[20, 100]} ticks={[30, 50, 70, 90]} tick={AX} stroke="rgba(255,255,255,0.1)" tickLine={false} width={30} />
-              <Tooltip
-                contentStyle={{ background: '#16191B', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 2, fontSize: 11, fontFamily: 'Barlow Semi Condensed' }}
-                labelFormatter={(v) => `T_e = ${v} °C`}
-                formatter={(v: number, k: string) => [`${n1(v)} °C`, k === 'sup' ? 'polaz' : k === 'ret' ? 'povrat (očekivani)' : 'konstantno']}
-              />
-              {inputs.mode === 'konstantno' && <Line dataKey="k" stroke="#A3A9AC" strokeDasharray="4 3" dot={false} strokeWidth={1} isAnimationActive={false} />}
-              <Line dataKey="ret" stroke="#4AA8FF" strokeOpacity={0.7} strokeDasharray="3 3" dot={false} strokeWidth={1.2} isAnimationActive={false} />
-              <Line dataKey="sup" stroke="#FF6A3D" dot={false} strokeWidth={2} isAnimationActive={false} strokeOpacity={inputs.mode === 'kompenzacija' ? 1 : 0.35} />
-              <ReferenceLine x={Math.round(cur.te * 2) / 2} stroke="rgba(233,162,59,0.35)" />
-              <ReferenceDot x={Math.max(-20, Math.min(20, cur.teSensor))} y={cur.tTarget} r={4.5} fill="#E9A23B" stroke="#16191B" strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="flex gap-3 text-s1 text-ink-3 mb-2 mono">
-          <span><span className="inline-block w-2.5 h-[2px] bg-supply align-middle mr-1" />polaz</span>
-          <span><span className="inline-block w-2.5 h-[2px] bg-ret align-middle mr-1" />povrat</span>
-          <span><span className="inline-block w-2 h-2 rounded-full bg-amber align-middle mr-1" />radna tačka {n1(cur.tTarget)} °C</span>
-        </div>
+        <Chart label="Kriva grijanja" height={190} data={data} x="te" xDomain={[-20, 20]} xTicks={[-20, -10, 0, 10, 20]} xUnit="°C vani" yDomain={[20, 100]} unit="°C" fmt={n1} series={series}
+          now={{ x: Math.max(-20, Math.min(20, cur.teSensor)), values: { [inputs.mode === 'konstantno' ? 'k' : 'sup']: cur.tTarget }, label: `${n1(cur.tTarget)} °C` }} />
+        <div className="mt-1 mb-2"><Legend series={series} /></div>
         {inputs.mode === 'kompenzacija' ? (
           <>
             <Slider label="Nagib krive" value={c.slope} min={0.6} max={3.5} step={0.05} onChange={(v) => setC({ slope: v })} fmt={(v) => v.toFixed(2).replace('.', ',')} />

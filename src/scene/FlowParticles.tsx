@@ -11,6 +11,8 @@ import { clipPlanes } from './clipping';
 const N = 2000;
 const HOT = new THREE.Color('#FFC49A'), COLD = new THREE.Color('#B8DDFF');
 
+const eye = new THREE.Vector3();
+
 export function FlowParticles() {
   const ref = useRef<THREE.Points>(null);
   const st = useMemo(() => {
@@ -37,17 +39,21 @@ export function FlowParticles() {
     const gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-    const m = new THREE.PointsMaterial({ size: 0.15, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const m = new THREE.PointsMaterial({ size: 0.1, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     m.clippingPlanes = clipPlanes;
     return m;
   }, []);
   const cache = useRef<{ sel: unknown; step: number | null; set: Set<number> | null }>({ sel: undefined, step: null, set: null });
 
-  useFrame((_, dt0) => {
+  useFrame(({ camera }, dt0) => {
     const s = useSim.getState(), v = s.view;
     const on = v.flow && (v.mode !== 'puni' || v.section.on) && v.mode !== 'termalna';
     if (ref.current) ref.current.visible = on;
     if (!on) return;
+    // izdaleka tok nose pulsevi na cijevima, čestice su detalj za sprat i podstanicu
+    camera.getWorldPosition(eye);
+    mat.opacity = THREE.MathUtils.clamp((34 - Math.hypot(eye.x, eye.y - 7, eye.z)) / 10, 0, 1) * 0.8;
+    if (mat.opacity < 0.02) { ref.current!.visible = false; return; }
     const step = s.journey?.step ?? null;
     if (cache.current.sel !== s.sel || cache.current.step !== step) cache.current = { sel: s.sel, step, set: activeSegs(s.sel, step) };
     const act = cache.current.set;

@@ -1,14 +1,39 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
 import { MODEL, GEO, V3 } from '../engine/building';
 import { useSim } from '../store/useSim';
 import { offY, targetOffs } from './explode';
 import { cameraApi } from './cameraApi';
+import { useCompact } from '../ui/useCompact';
 import { riserValvePos, trvPos } from './anchor';
 
 const ISO: V3 = [0.72, 0.42, 0.68];
+
+/**
+ * Telefon: panel prekriva donji dio slike, pa se kadar pomjera i smanjuje u dio koji je ostao vidljiv.
+ * Mijenja se samo prozor kroz koji kamera gleda; položaj kamere i kadrovi ostaju isti kao na računaru.
+ */
+function CompactFrame() {
+  const compact = useCompact(), cur = useRef({ k: 1, x: 0.5, y: 0.5 });
+  useFrame(({ camera, size }, dt) => {
+    const cam = camera as THREE.PerspectiveCamera, c = cur.current, s = useSim.getState();
+    if (!compact && !cam.view?.enabled) return;
+    let t = { k: 1, x: 0.5, y: 0.5 };
+    if (compact && !s.uiHidden && !s.journey) {
+      if (s.drawer && s.space !== 'zgrada') t = { k: 1.75, x: 0.7, y: 0.18 };
+      else if (s.sel && !s.inspMin) t = { k: 1.25, x: 0.5, y: 0.21 };
+      else if (s.view.floor === null) t = { k: 1.32, x: 0.39, y: 0.54 }; // mjesto za visinske kote desno
+    }
+    const a = Math.min(1, dt * 7);
+    c.k += (t.k - c.k) * a; c.x += (t.x - c.x) * a; c.y += (t.y - c.y) * a;
+    if (!compact) { cam.clearViewOffset(); return; }
+    const { width: W, height: H } = size;
+    cam.setViewOffset(W, H, W * (0.5 - c.x * c.k), H * (0.5 - c.y * c.k), W * c.k, H * c.k);
+  });
+  return null;
+}
 
 /** Kamera se uklapa u trenutnu veličinu prozora: objekat uvijek stane, bez obzira na otvorene panele. */
 export function CameraRig() {
@@ -27,7 +52,10 @@ export function CameraRig() {
     const st = useSim.getState();
     const off = targetOffs(st.view.gaps);
     const tan = Math.tan(THREE.MathUtils.degToRad(16));
+    // u uspravnom prozoru se kadrovi zadani tačkom odmiču, da oprema stane po širini
+    const far = Math.min(1.8, Math.max(1, 0.95 / aspect.current));
     const go = (p: V3, t: V3) => { void c.setLookAt(...p, ...t, true); };
+    const near = (p: V3, t: V3) => go([t[0] + (p[0] - t[0]) * far, t[1] + (p[1] - t[1]) * far, t[2] + (p[2] - t[2]) * far], t);
     /** cijela kutija (poluširine hx, hy, hz oko t) vidljiva iz smjera dir */
     const fit = (dir: V3, t: V3, hx: number, hy: number, hz: number, m = 1.12) => {
       const d = new THREE.Vector3(...dir).normalize();
@@ -76,21 +104,21 @@ export function CameraRig() {
         } else if (s.kind === 'rad') {
           const r = MODEL.radiators[s.idx], a = MODEL.aptById[r.aptId];
           const [x, y0, z] = r.pos, y = y0 + off[a.floor];
-          if (r.along === 'x') go([x - a.sx * 0.9, y + 1.0, z - a.sz * 2.5], [x, y + 0.08, z]);
-          else go([x - a.sx * 2.5, y + 1.0, z - a.sz * 0.9], [x, y + 0.08, z]);
+          if (r.along === 'x') near([x - a.sx * 0.9, y + 1.0, z - a.sz * 2.5], [x, y + 0.08, z]);
+          else near([x - a.sx * 2.5, y + 1.0, z - a.sz * 0.9], [x, y + 0.08, z]);
         } else if (s.kind === 'trv' || s.kind === 'rvalve' || s.kind === 'pump') {
           const b: V3 = s.kind === 'trv' ? trvPos(s.idx) : s.kind === 'rvalve' ? riserValvePos(s.r) : [0.35, -1.55, -2.6];
           const y = b[1] + offY(b[1], off), d = s.kind === 'trv' ? 0.9 : 1.9;
           const ix = s.kind === 'pump' ? 1 : b[0] > 0 ? -1 : 1, iz = s.kind === 'pump' ? 1 : b[2] > 0 ? -1 : 1;
-          go([b[0] + ix * d * 0.6, y + d * 0.55, b[2] + iz * d], [b[0], y, b[2]]);
+          near([b[0] + ix * d * 0.6, y + d * 0.55, b[2] + iz * d], [b[0], y, b[2]]);
         } else if (s.kind === 'seg') {
           const g = MODEL.segs[s.idx], i = Math.max(1, Math.floor(g.pts.length / 2)), a = g.pts[i - 1], b = g.pts[i];
           const m: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
           const d = Math.min(7, Math.max(1.6, g.length * 1.1)), y = m[1] + offY(m[1], off);
-          go([m[0] + (m[0] > 0 ? -1 : 1) * d * 0.55, y + d * 0.45, m[2] + (m[2] > 0 ? -1 : 1) * d * 0.8], [m[0], y, m[2]]);
+          near([m[0] + (m[0] > 0 ? -1 : 1) * d * 0.55, y + d * 0.45, m[2] + (m[2] > 0 ? -1 : 1) * d * 0.8], [m[0], y, m[2]]);
         } else if (s.kind === 'substation') {
           const [x, y, z] = MODEL.substation.pos;
-          go([x + 4.6, y + 2.3, z + 5.4], [x, y, z]);
+          near([x + 1.55, y + 0.62, z + 4.15], [x - 0.02, y + 0.12, z]); // kadar ispod razvoda, da cijevi ne zaklone opremu
         } else if (s.kind === 'envelope') {
           if (s.el === 'roof') whole([0.6, 0.9, 0.6]);
           else if (s.el === 'floor') fit([0.5, 0.15, 0.8], [0, 0, 0], 12, 1.4, 6);
@@ -112,5 +140,5 @@ export function CameraRig() {
   // promjena panela ili razmaka spratova → ponovo uklopi isti kadar
   useEffect(() => { const t = setTimeout(() => { if (cam.kind === 'back' || cam.kind === 'pose') return; refit.current = true; run(); refit.current = false; }, 80); return () => clearTimeout(t); /* eslint-disable-next-line */ }, [drawer, timeline, uiHidden, gaps]);
 
-  return <CameraControls ref={ref} makeDefault minDistance={0.5} maxDistance={190} maxPolarAngle={Math.PI * 0.56} smoothTime={0.6} draggingSmoothTime={0.12} dollyToCursor />;
+  return <><CompactFrame /><CameraControls ref={ref} makeDefault minDistance={0.5} maxDistance={120} maxPolarAngle={Math.PI * 0.56} smoothTime={0.6} draggingSmoothTime={0.12} dollyToCursor /></>;
 }

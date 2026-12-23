@@ -27,7 +27,7 @@ export function AlarmPanel() {
           {[['Kritično', c, COL.crit], ['Upozorenja', w, COL.warn], ['Ukupno', alarms.length, '#E9E6DF']].map(([k, v, col]) => (
             <div key={k as string} className="border border-line px-2 py-1.5">
               <div className="text-s1 text-ink-3">{k}</div>
-              <div className="mono text-s3" style={{ color: (v as number) > 0 ? (col as string) : '#838A8E' }}>{v}</div>
+              <div className="mono text-s3" style={{ color: (v as number) > 0 ? (col as string) : '#87929A' }}>{v}</div>
             </div>
           ))}
         </div>

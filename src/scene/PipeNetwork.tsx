@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, ThreeEvent } from '@react-three/fiber';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MODEL } from '../engine/building';
+import { LINKS, PipeMesh, joint, sweep } from './pipeGeometry';
+import { MODEL, V3 } from '../engine/building';
 import { RHO } from '../engine/constants';
 import { useSim } from '../store/useSim';
 import { flowUniforms, makeFlowMaterial } from './flowShader';
@@ -13,34 +13,31 @@ import { skinKind } from './ThermalSkin';
 
 const KIND: Record<string, number> = { supply: 0, return: 1, primS: 2, primR: 3 };
 
+const polyLen = (p: V3[]) => p.slice(1).reduce((L, q, i) => L + Math.hypot(q[0] - p[i][0], q[1] - p[i][1], q[2] - p[i][2]), 0);
+
 function buildGeometry() {
-  const parts: THREE.BufferGeometry[] = [];
+  const m: PipeMesh = { pos: [], nor: [], u: [], idx: [] };
+  const seg: number[] = [], kind: number[] = [], floor: number[] = [];
   for (const s of MODEL.segs) {
-    const path = new THREE.CurvePath<THREE.Vector3>();
-    for (let i = 1; i < s.pts.length; i++) {
-      path.add(new THREE.LineCurve3(new THREE.Vector3(...s.pts[i - 1]), new THREE.Vector3(...s.pts[i])));
-    }
     const r = Math.max(0.022, (s.D / 2) * 2.3);
-    // dovoljno segmenata da uglovi ostanu oštri
-    const tub = Math.max(4, Math.ceil(s.length / 0.12));
-    const g = new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, tub, r, 10, false);
-    const n = g.attributes.position.count;
-    const uv = g.attributes.uv;
-    const aU = new Float32Array(n), aSeg = new Float32Array(n), aKind = new Float32Array(n), aFloor = new Float32Array(n);
-    for (let i = 0; i < n; i++) { aU[i] = uv.getX(i); aSeg[i] = s.idx; aKind[i] = KIND[s.kind]; aFloor[i] = s.floor; }
-    g.setAttribute('aU', new THREE.BufferAttribute(aU, 1));
-    g.setAttribute('aSeg', new THREE.BufferAttribute(aSeg, 1));
-    g.setAttribute('aKind', new THREE.BufferAttribute(aKind, 1));
-    g.setAttribute('aFloor', new THREE.BufferAttribute(aFloor, 1));
-    g.deleteAttribute('uv');
-    parts.push(g);
+    sweep(m, s.pts, r);
+    joint(m, s.pts[0], r * 0.96, 0);
+    if (s.role === 'vertikala' || s.role === 'grana' || s.role === 'razvod') joint(m, s.pts[s.pts.length - 1], r * 0.96, 1);
+    for (const l of LINKS) if (l.label === s.label) {
+      const k = polyLen(l.pts) / s.length;
+      joint(m, l.pts[l.at === 'start' ? l.pts.length - 1 : 0], r * 0.96, l.at === 'start' ? 0 : 1);
+      if (l.at === 'start') sweep(m, l.pts, r, -k, 0); else sweep(m, l.pts, r, 1, 1 + k);
+    }
+    while (seg.length < m.u.length) { seg.push(s.idx); kind.push(KIND[s.kind]); floor.push(s.floor); }
   }
-  const geo = mergeGeometries(parts, false)!;
-  const n = geo.attributes.position.count;
-  geo.setAttribute('aTau', new THREE.BufferAttribute(new Float32Array(n), 1));
-  geo.setAttribute('aTemp', new THREE.BufferAttribute(new Float32Array(n), 1));
-  geo.setAttribute('aFlow', new THREE.BufferAttribute(new Float32Array(n), 1));
-  geo.setAttribute('aHi', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+  const geo = new THREE.BufferGeometry(), n = m.u.length;
+  const f = (a: ArrayLike<number>, k = 1) => new THREE.BufferAttribute(Float32Array.from(a), k);
+  geo.setIndex(m.idx);
+  geo.setAttribute('position', f(m.pos, 3));
+  geo.setAttribute('normal', f(m.nor, 3));
+  geo.setAttribute('aU', f(m.u)); geo.setAttribute('aSeg', f(seg)); geo.setAttribute('aKind', f(kind)); geo.setAttribute('aFloor', f(floor));
+  for (const k of ['aTau', 'aInv', 'aTemp', 'aFlow']) geo.setAttribute(k, f(new Float32Array(n)));
+  geo.setAttribute('aHi', f(new Float32Array(n).fill(1)));
   return geo;
 }
 
@@ -86,7 +83,7 @@ export function PipeNetwork() {
           t0 += rad.length / 0.05;
         }
       }
-      tau0[s.idx] = t0 % 4000;
+      tau0[s.idx] = t0 % 4096;
       // relativni protok za vidljivost pulsa
       let mDes = 0;
       for (const ri of s.rads) mDes += MODEL.radiators[ri].mDes;
@@ -95,31 +92,34 @@ export function PipeNetwork() {
     const aU = geo.attributes.aU as THREE.BufferAttribute;
     const aSeg = geo.attributes.aSeg as THREE.BufferAttribute;
     const aTau = geo.attributes.aTau as THREE.BufferAttribute;
+    const aInv = geo.attributes.aInv as THREE.BufferAttribute;
     const aTemp = geo.attributes.aTemp as THREE.BufferAttribute;
     const aFlow = geo.attributes.aFlow as THREE.BufferAttribute;
     for (let i = 0; i < aU.count; i++) {
       const si = aSeg.getX(i);
       const u = aU.getX(i);
       aTau.setX(i, tau0[si] + u * dur[si]);
+      aInv.setX(i, dur[si] / segs[si].length);
       const g = cur.segs[si];
       aTemp.setX(i, view.pipeColor === 'brzina' ? g.v / 0.6 : view.pipeColor === 'pad' ? g.dp / Math.max(0.1, segs[si].length) / 250 : (g.t0 - 25) / 65);
       aFlow.setX(i, vis[si]);
     }
-    aTau.needsUpdate = aTemp.needsUpdate = aFlow.needsUpdate = true;
+    aTau.needsUpdate = aInv.needsUpdate = aTemp.needsUpdate = aFlow.needsUpdate = true;
   }, [cur, geo, view.pipeColor]);
 
-  useFrame((_, dt) => {
-    flowUniforms.uTime.value = (flowUniforms.uTime.value + dt) % 3600;
-    flowUniforms.uSpeed.value = view.flowSpeed;
+  useFrame(({ camera, size, viewport }, dt) => {
+    flowUniforms.uPx.value = (2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2))) / (size.height * viewport.dpr);
+    // vrijeme vode teče brzinom prikaza; 4096 s je višekratnik svih perioda pulsa, pa nema skoka
+    flowUniforms.uTime.value = (flowUniforms.uTime.value + Math.min(dt, 0.1) * view.flowSpeed) % 4096;
     flowUniforms.uShowFlow.value = view.flow ? 1 : 0;
     flowUniforms.uThermal.value = view.pipeColor !== 'vod' || view.mode === 'termalna' ? 1 : 0;
     const ex = view.gaps.some((g) => g > 0.4);
-    const fat = view.floor === null && !sel && step === null ? (ex ? 0.06 : 0.028) : 0;
+    const fat = view.floor === null && !sel && step === null ? (ex ? 0.05 : 0.03) : 0;
     flowUniforms.uFat.value += (fat - flowUniforms.uFat.value) * Math.min(1, dt * 4);
     flowUniforms.uSel.value = sel?.kind === 'seg' ? sel.idx : -1;
     flowUniforms.uHover.value = hoverSeg.current;
     flowUniforms.uFloor.value = view.floor === null ? -9 : view.floor;
-    const ghostTarget = (view.mode === 'puni' && !view.section.on) || view.mode === 'termalna' ? 1 : 0;
+    const ghostTarget = (view.mode === 'puni' && !view.section.on) || (view.mode === 'termalna' && view.floor === null) ? 1 : 0;
     if (ver.current !== explodeState.version) {
       ver.current = explodeState.version;
       const p = geo.attributes.position as THREE.BufferAttribute;

@@ -19,14 +19,14 @@ function Frame({ title, sub, scene, left, right, foot }: { title: string; sub: s
   return (
     <div className="absolute inset-0 bg-scene z-30 flex flex-col">
       <div className="h-[52px] flex items-center gap-3 px-4 border-b border-line flex-none">
-        <Btn variant="line" onClick={() => setLab(null)}><ArrowLeft size={12} /> Nazad u zgradu</Btn>
+        <Btn variant="line" className="whitespace-nowrap flex-none" onClick={() => setLab(null)}><ArrowLeft size={12} /> Nazad u zgradu</Btn>
         <div className="min-w-0"><div className="text-s2 leading-tight truncate">{title}</div><div className="text-s1 text-ink-3 truncate">{sub}</div></div>
       </div>
-      <div className="flex-1 relative min-h-0">
-        <div className="absolute inset-0">{scene}</div>
-        {left && <div className={`absolute z-10 left-0 top-0 w-[256px] !border-t-0 !border-l-0 max-h-[calc(100%-56px)] ${card}`}>{left}</div>}
-        <div className={`absolute z-10 right-0 top-0 w-[280px] !border-t-0 !border-r-0 max-h-[calc(100%-56px)] ${card}`}>{right}</div>
-        <div className="absolute left-4 right-4 bottom-2 text-s1 text-ink-3 pointer-events-none">{foot}</div>
+      <div className="flex-1 relative min-h-0 max-[900px]:overflow-y-auto">
+        <div className="absolute inset-0 max-[900px]:relative max-[900px]:h-[46vh]">{scene}</div>
+        {left && <div className={`absolute z-10 left-0 top-0 w-[256px] !border-t-0 !border-l-0 max-h-[calc(100%-56px)] max-[900px]:!static max-[900px]:!w-full max-[900px]:!max-h-none ${card}`}>{left}</div>}
+        <div className={`absolute z-10 right-0 top-0 w-[280px] !border-t-0 !border-r-0 max-h-[calc(100%-56px)] max-[900px]:!static max-[900px]:!w-full max-[900px]:!max-h-none ${card}`}>{right}</div>
+        <div className="absolute left-4 right-4 bottom-2 text-s1 text-ink-3 pointer-events-none max-[900px]:static max-[900px]:p-3">{foot}</div>
       </div>
     </div>
   );
@@ -155,8 +155,8 @@ function Hx() {
           <svg width={w} height={h}>
             <polyline points={line(cf.hot)} fill="none" stroke="#FF6A3D" strokeWidth={2} />
             <polyline points={line(cf.cold)} fill="none" stroke="#4AA8FF" strokeWidth={2} />
-            <text x={2} y={h - 2} fontSize={12} fill="#A3A9AC" fontFamily="Barlow Semi Condensed">vrh</text>
-            <text x={w} y={h - 2} fontSize={12} fill="#A3A9AC" fontFamily="Barlow Semi Condensed" textAnchor="end">dno</text>
+            <text x={2} y={h - 2} fontSize={12} fill="#A7B0B5" fontFamily="Barlow Semi Condensed">vrh</text>
+            <text x={w} y={h - 2} fontSize={12} fill="#A7B0B5" fontFamily="Barlow Semi Condensed" textAnchor="end">dno</text>
           </svg>
           <Row k="Primar" v={`${n1(s.tPrim)} → ${n1(s.tPrimRet)}`} u="°C" src="DEMO" color="#FF7A4F" />
           <Row k="Krug zgrade" v={`${n1(s.tRet)} → ${n1(s.tSup)}`} u="°C" src="SIM" color="#5AB0FF" />

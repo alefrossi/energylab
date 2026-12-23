@@ -40,7 +40,7 @@ export function Inspector() {
   const seg = sel?.kind === 'seg' ? cur.segs[sel.idx] : null;
 
   return (
-    <aside className="absolute right-0 top-0 w-[312px] max-h-[calc(100%-150px)] flex flex-col z-10 pointer-events-none">
+    <aside className="absolute right-0 top-0 w-[312px] max-h-[calc(100%-150px)] flex flex-col z-10 pointer-events-none max-[900px]:top-auto max-[900px]:bottom-0 max-[900px]:w-full max-[900px]:max-h-[46%] max-[900px]:border-t max-[900px]:border-line2">
       {(d || find) && (
         <div id="inspector" className="bg-panel border-l border-b border-line2 flex flex-col min-h-0 pointer-events-auto">
           <header className="flex items-start pl-4 pr-1 pt-2 flex-none">

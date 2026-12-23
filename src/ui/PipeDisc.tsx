@@ -47,8 +47,8 @@ export function ProfileChart({ Re, lambda, v, w = 130, h = 150 }: { Re: number; 
       <line x1={0} x2={w - 10} y1={(h - 12) / 2} y2={(h - 12) / 2} stroke="rgba(255,255,255,.12)" strokeDasharray="3 3" />
       <line x1={xm} x2={xm} y1={8} y2={h - 20} stroke="#E9A23B" strokeDasharray="3 3" strokeWidth={1} />
       <polygon points={`0,8 ${pts.join(' ')} 0,${h - 20}`} fill="rgba(46,155,255,.16)" stroke="#5AB0FF" strokeWidth={1.6} />
-      <text x={0} y={h - 5} fontSize={12} fill="#A3A9AC" fontFamily="Barlow Semi Condensed">0</text>
-      <text x={w - 10} y={h - 5} fontSize={12} fill="#A3A9AC" fontFamily="Barlow Semi Condensed" textAnchor="end">{(v * p.max).toFixed(2).replace('.', ',')} m/s</text>
+      <text x={0} y={h - 5} fontSize={12} fill="#A7B0B5" fontFamily="Barlow Semi Condensed">0</text>
+      <text x={w - 10} y={h - 5} fontSize={12} fill="#A7B0B5" fontFamily="Barlow Semi Condensed" textAnchor="end">{(v * p.max).toFixed(2).replace('.', ',')} m/s</text>
     </svg>
   );
 }
